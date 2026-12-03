@@ -18,7 +18,7 @@ describe('notification center drawer', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows a 300-character legacy message and updates the unread badge after marking all read', async () => {
+  it('optimistically marks 300-character legacy notifications read and announces success', async () => {
     const message = 'x'.repeat(300)
     const notifications = [{
       idNotificacao: 12,
@@ -29,12 +29,14 @@ describe('notification center drawer', () => {
       dataHora: todayAtSaoPauloNoon(),
       statusEmail: 'DESATIVADO',
     }]
+    let resolvePatch
+    const patchResponse = new Promise(resolve => { resolvePatch = resolve })
     const fetchMock = vi.fn(async (url, options = {}) => {
       if (String(url).endsWith('/notificacoes/minhas')) {
         return { status: 200, ok: true, text: async () => JSON.stringify(notifications) }
       }
       if (String(url).endsWith('/notificacoes/lidas') && options.method === 'PATCH') {
-        return { status: 204, ok: true, text: async () => '' }
+        return patchResponse
       }
       throw new Error(`Unexpected request: ${String(url)}`)
     })
@@ -50,16 +52,85 @@ describe('notification center drawer', () => {
     expect(screen.queryByText(/E-mail desativado/)).toBeNull()
     expect(screen.getByRole('heading', { name: 'Hoje' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Marcar todas como lidas' }))
+    const markAllButton = screen.getByRole('button', { name: 'Marcar todas como lidas' })
+    expect(markAllButton.querySelector('svg')).toBeTruthy()
+    fireEvent.click(markAllButton)
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Notificações' })).toBeTruthy()
     })
+    expect(markAllButton.disabled).toBe(true)
+    expect(markAllButton.textContent).toContain('Marcando...')
+    expect(drawer.querySelector('.notification-unread')).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/notificacoes/lidas'),
       expect.objectContaining({ method: 'PATCH' }),
     )
-    expect(drawer.querySelector('.notification-unread')).toBeNull()
+
+    resolvePatch({ status: 204, ok: true, text: async () => '' })
+    expect(await screen.findByText('Todas as notificações marcadas como lidas')).toBeTruthy()
+    expect(markAllButton.disabled).toBe(true)
+    expect(screen.getByText(message)).toBeTruthy()
+  })
+
+  it('restores unread notifications and reports a failed mark-all request', async () => {
+    const notifications = [{
+      idNotificacao: 13,
+      tipo: 'RESERVA_CRIADA',
+      titulo: 'Solicitação de reserva recebida',
+      mensagem: 'Notificação fictícia @example.invalid',
+      lida: false,
+      dataHora: todayAtSaoPauloNoon(),
+    }]
+    let resolvePatch
+    const patchResponse = new Promise(resolve => { resolvePatch = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+      if (String(url).endsWith('/notificacoes/minhas')) {
+        return { status: 200, ok: true, text: async () => JSON.stringify(notifications) }
+      }
+      if (String(url).endsWith('/notificacoes/lidas') && options.method === 'PATCH') {
+        return patchResponse
+      }
+      throw new Error(`Unexpected request: ${String(url)}`)
+    }))
+
+    render(<NotificationCenter user={{ idUsuario: 1 }} />)
+    const trigger = await screen.findByRole('button', { name: 'Notificações, 1 não lidas' })
+    fireEvent.click(trigger)
+    await screen.findByRole('dialog', { name: 'Notificações' })
+    const markAllButton = screen.getByRole('button', { name: 'Marcar todas como lidas' })
+    fireEvent.click(markAllButton)
+
+    await screen.findByRole('button', { name: 'Notificações' })
+    expect(document.querySelector('.notification-unread')).toBeNull()
+
+    resolvePatch({
+      status: 500,
+      ok: false,
+      text: async () => JSON.stringify({ message: 'Falha ao marcar as notificações.' }),
+    })
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Falha ao marcar as notificações.')
+    await screen.findByRole('button', { name: 'Notificações, 1 não lidas' })
+    expect(document.querySelector('.notification-unread')).toBeTruthy()
+  })
+
+  it('disables mark-all when there are no unread notifications', async () => {
+    const fetchMock = vi.fn(async url => {
+      if (String(url).endsWith('/notificacoes/minhas')) {
+        return { status: 200, ok: true, text: async () => '[]' }
+      }
+      throw new Error(`Unexpected request: ${String(url)}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<NotificationCenter user={{ idUsuario: 1 }} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Notificações' }))
+    const markAllButton = await screen.findByRole('button', { name: 'Marcar todas como lidas' })
+
+    expect(markAllButton.disabled).toBe(true)
+    fireEvent.click(markAllButton)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('closes from the backdrop or Escape and restores focus to the bell', async () => {
