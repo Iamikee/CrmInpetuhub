@@ -2,13 +2,34 @@ import { useEffect, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { Button, RoomPhoto, Title, addMinutesToTime, isGuidedTour, localDateValue, request, saoPauloDateTime } from './App.jsx'
 import BookingTimePicker from './BookingTimePicker.jsx'
-import { formatWeeklyHours, getApprovalMessage, getClosedDayMessage, getDefaultEndTime, getHoursForDate, getPossibleEndTimes, getTimeSlots, validateOperatingHours } from './openingHours.js'
+import { formatWeeklyHours, getApprovalMessage, getCalendarDateMarkers, getClosedDayMessage, getDefaultEndTime, getHoursForDate, getPossibleEndTimes, getTimeSlots, validateOperatingHours } from './openingHours.js'
+
+const DATE_MARKER_LABELS = {
+  busy: 'Ocupado',
+  pending: 'Em análise',
+  approval: 'Somente com aprovação',
+}
+
+function BookingDateMarkers({ markers }) {
+  if (!markers.length) return null
+  return <span className="booking-date-markers">
+    {markers.map(marker => <span
+      key={marker}
+      className={`booking-date-marker booking-date-marker--${marker}`}
+      role="img"
+      aria-label={DATE_MARKER_LABELS[marker]}
+    />)}
+  </span>
+}
 
 export default function CalendarPage({ spaces, spacesLoaded, onReserve, initialDate, initialKind, initialSpaceId, availabilityVersion }) {
   const [date, setDate] = useState(initialDate)
   const [monthCursor, setMonthCursor] = useState(() => new Date(`${initialDate}T12:00:00`))
   const [monthCalendarOpen, setMonthCalendarOpen] = useState(false)
   const [availability, setAvailability] = useState([])
+  const [dateAvailability, setDateAvailability] = useState({})
+  const [dateAvailabilityLoading, setDateAvailabilityLoading] = useState(false)
+  const [dateAvailabilityError, setDateAvailabilityError] = useState('')
   const [availabilityLoading, setAvailabilityLoading] = useState(false)
   const [availabilityError, setAvailabilityError] = useState('')
   const [availabilityReload, setAvailabilityReload] = useState(0)
@@ -104,6 +125,46 @@ export default function CalendarPage({ spaces, spacesLoaded, onReserve, initialD
     return day
   })
   const displayDate = selectedDay.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  useEffect(() => {
+    if (!selectedSpace || operatingHoursLoading || operatingHoursError || !operatingHours.length) {
+      setDateAvailability({})
+      setDateAvailabilityLoading(false)
+      setDateAvailabilityError('')
+      return
+    }
+
+    const dates = new Set()
+    const collectWeekendDate = day => {
+      const value = typeof day === 'string' ? day : localDateValue(day)
+      const hours = getHoursForDate(operatingHours, value)
+      if (value >= saoPauloNow.date && !hours?.fechado && hours?.exigeAprovacao === true) dates.add(value)
+    }
+    upcomingDays.forEach(collectWeekendDate)
+    if (monthCalendarOpen) monthDays.forEach(collectWeekendDate)
+
+    const values = [...dates]
+    if (!values.length) {
+      setDateAvailability({})
+      setDateAvailabilityLoading(false)
+      setDateAvailabilityError('')
+      return
+    }
+
+    let active = true
+    setDateAvailability({})
+    setDateAvailabilityLoading(true)
+    setDateAvailabilityError('')
+    Promise.all(values.map(async value => [
+      value,
+      await request(`/espacos/${selectedSpace.idEspaco}/agenda?data=${encodeURIComponent(value)}`),
+    ]))
+      .then(entries => { if (active) setDateAvailability(Object.fromEntries(entries)) })
+      .catch(error => { if (active) setDateAvailabilityError(error.message) })
+      .finally(() => { if (active) setDateAvailabilityLoading(false) })
+
+    return () => { active = false }
+  }, [selectedSpace?.idEspaco, operatingHours, operatingHoursError, operatingHoursLoading, monthCalendarOpen, monthCursor, saoPauloNow.date, availabilityVersion])
+
   function reservationAt(time) {
     const end = addMinutesToTime(time, 30)
     return availability.find(reservation => {
@@ -193,10 +254,11 @@ export default function CalendarPage({ spaces, spacesLoaded, onReserve, initialD
     const isSelected = value === date
     const isToday = value === saoPauloNow.date
     const closed = getHoursForDate(operatingHours, value)?.fechado === true
-    const approvalRequired = getHoursForDate(operatingHours, value)?.exigeAprovacao === true
+    const markers = getCalendarDateMarkers(operatingHours, value, dateAvailability[value], saoPauloNow.date)
     const dayLabel = day.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
-    return <button key={value} type="button" disabled={value < saoPauloNow.date || operatingHoursLoading || !operatingHours.length || closed || Boolean(operatingHoursError)} className={`calendar-date-option ${closed ? 'calendar-date-closed' : ''}`} onClick={() => selectDate(day)} aria-label={`${dayLabel}${closed ? ', Fechado' : approvalRequired ? ', somente com aprovação da equipe' : ''}`} aria-current={isToday ? 'date' : undefined} aria-pressed={isSelected}>
-      <span>{day.getDate()}</span>{closed && <small>Fechado</small>}{approvalRequired && <span className="calendar-date-approval-dot" role="img" aria-label="Domingo, depende de aprovação da equipe" />}
+    const markerDescription = markers.map(marker => DATE_MARKER_LABELS[marker]).join(', ')
+    return <button key={value} type="button" disabled={value < saoPauloNow.date || operatingHoursLoading || !operatingHours.length || closed || Boolean(operatingHoursError)} className={`calendar-date-option ${closed ? 'calendar-date-closed' : ''}`} onClick={() => selectDate(day)} aria-label={`${dayLabel}${closed ? ', Fechado' : markerDescription ? `, ${markerDescription}` : ''}`} aria-current={isToday ? 'date' : undefined} aria-pressed={isSelected}>
+      <span>{day.getDate()}</span>{closed && <small>Fechado</small>}<BookingDateMarkers markers={markers} />
     </button>
   }
   return <main className="inner-page catalog-page booking-page">
@@ -240,10 +302,11 @@ export default function CalendarPage({ spaces, spacesLoaded, onReserve, initialD
               const selected = date === value
               const isToday = value === localDateValue()
               const closed = getHoursForDate(operatingHours, value)?.fechado === true
-              const approvalRequired = getHoursForDate(operatingHours, value)?.exigeAprovacao === true
+              const markers = getCalendarDateMarkers(operatingHours, value, dateAvailability[value], saoPauloNow.date)
               const weekday = day.toLocaleDateString('pt-BR', { weekday: 'long' })
-              return <button key={value} type="button" className={`booking-date-card ${selected ? 'booking-date-selected' : ''} ${closed ? 'booking-date-closed' : ''}`} disabled={operatingHoursLoading || !operatingHours.length || closed || Boolean(operatingHoursError)} onClick={() => selectDate(day)} aria-label={`${weekday}, ${day.getDate()} ${day.toLocaleDateString('pt-BR', { month: 'long' })}${closed ? ', Fechado' : approvalRequired ? ', somente com aprovação da equipe' : ''}`} aria-pressed={selected} aria-current={isToday ? 'date' : undefined}>
-                <span>{isToday ? 'Hoje' : day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><strong>{day.getDate()}</strong><small>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</small>{closed && <small className="booking-date-closed-label">Fechado</small>}{approvalRequired && <span className="booking-date-approval-dot" role="img" aria-label="Domingo, depende de aprovação da equipe" />}
+              const markerDescription = markers.map(marker => DATE_MARKER_LABELS[marker]).join(', ')
+              return <button key={value} type="button" className={`booking-date-card ${selected ? 'booking-date-selected' : ''} ${closed ? 'booking-date-closed' : ''}`} disabled={operatingHoursLoading || !operatingHours.length || closed || Boolean(operatingHoursError)} onClick={() => selectDate(day)} aria-label={`${weekday}, ${day.getDate()} ${day.toLocaleDateString('pt-BR', { month: 'long' })}${closed ? ', Fechado' : markerDescription ? `, ${markerDescription}` : ''}`} aria-pressed={selected} aria-current={isToday ? 'date' : undefined}>
+                <span>{isToday ? 'Hoje' : day.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><strong>{day.getDate()}</strong><small>{day.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</small>{closed && <small className="booking-date-closed-label">Fechado</small>}<BookingDateMarkers markers={markers} />
               </button>
             })}
           </div>
@@ -253,7 +316,9 @@ export default function CalendarPage({ spaces, spacesLoaded, onReserve, initialD
             {Array.from({ length: monthStart.getDay() }, (_, index) => <span key={`empty-${index}`} className="calendar-date-empty" />)}
             {monthDays.map(day => dateButton(day))}
           </div>}
-          <div className="booking-legend" aria-label="Legenda de disponibilidade"><span><i className="booking-legend-free" /> Livre</span><span><i className="booking-legend-busy" /> Ocupado</span><span><i className="booking-legend-pending" /> Em análise</span></div>
+          <div className="booking-legend" aria-label="Legenda de disponibilidade"><span><i className="booking-legend-free" /> Livre</span><span><i className="booking-legend-busy" /> Ocupado</span><span><i className="booking-legend-pending" /> Em análise</span><span><i className="booking-legend-approval" role="img" aria-label="Marcador: somente com aprovação" /> Somente com aprovação</span></div>
+          {dateAvailabilityLoading && <p className="booking-state" role="status">Consultando disponibilidade do calendário...</p>}
+          {dateAvailabilityError && <p className="booking-state" role="alert">Não foi possível consultar a disponibilidade do calendário: {dateAvailabilityError}</p>}
           {guidedTour && <p className="booking-guided-note" role="note">Visitas guiadas exigem análise da equipe. O horário solicitado fica reservado enquanto aguarda a avaliação.</p>}
           {selectedDateApproval && <p className="booking-guided-note" role="note">{selectedDateApproval}</p>}
           {!selectedSpace ? <p className="booking-state">{unavailableSpace ? `${unavailableSpace.nomeEspaco}: ${unavailableSpace.motivoIndisponibilidade || 'Este espaço está temporariamente indisponível.'}` : 'Escolha um espaço para consultar os horários.'}</p> : operatingHoursLoading ? <p className="booking-state" role="status">Consultando o funcionamento...</p> : operatingHoursError ? <p className="booking-state" role="alert">Não foi possível consultar o funcionamento: {operatingHoursError}</p> : selectedDateClosed ? <p className="booking-state" role="status">{getClosedDayMessage(date)}</p> : availabilityLoading ? <p className="booking-state" role="status">Consultando disponibilidade...</p> : availabilityError ? <div className="booking-error" role="alert"><span>Não foi possível consultar a disponibilidade: {availabilityError}</span><button type="button" onClick={() => setAvailabilityReload(value => value + 1)}>Tentar novamente</button></div> : <div className="booking-time-groups">
