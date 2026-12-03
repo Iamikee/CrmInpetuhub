@@ -42,6 +42,47 @@ export function sanitizeCpfCnpj(value) {
   return String(value ?? '').replace(/\D/g, '')
 }
 
+export function sanitizeCpfCnpjInput(value, tipoDocumento) {
+  const allowedCharacters = String(value ?? '')
+    .replace(tipoDocumento === 'PJ' ? /[^A-Za-z0-9]/g : /\D/g, '')
+    .toUpperCase()
+  if (tipoDocumento !== 'PJ') return allowedCharacters.slice(0, 11)
+
+  let cnpj = ''
+  for (const character of allowedCharacters) {
+    if (cnpj.length === 14) break
+    if (cnpj.length < 12 || /\d/.test(character)) cnpj += character
+  }
+  return cnpj
+}
+
+export function formatCpfCnpjInput(value, tipoDocumento) {
+  const clean = sanitizeCpfCnpjInput(value, tipoDocumento)
+  const groups = tipoDocumento === 'PJ' ? [2, 3, 3, 4, 2] : [3, 3, 3, 2]
+  const separators = tipoDocumento === 'PJ' ? ['.', '.', '/', '-'] : ['.', '.', '-']
+  let formatted = ''
+  let offset = 0
+
+  groups.forEach((length, index) => {
+    formatted += clean.slice(offset, offset + length)
+    offset += length
+    if (offset < clean.length) formatted += separators[index]
+  })
+
+  return formatted
+}
+
+export function validateCpfCnpjInput(value, tipoDocumento) {
+  const clean = sanitizeCpfCnpjInput(value, tipoDocumento)
+  if (tipoDocumento === 'PJ') {
+    if (!/^[A-Z0-9]{12}\d{2}$/.test(clean)) return 'O CNPJ deve ter exatamente 14 caracteres alfanuméricos e terminar com dois dígitos.'
+    return /^\d{14}$/.test(clean) ? validateCnpj(clean) : ''
+  }
+
+  if (!/^\d{11}$/.test(clean)) return 'O CPF deve ter exatamente 11 dígitos.'
+  return validateCpf(clean)
+}
+
 export function maskCpfCnpj(value) {
   const clean = sanitizeCpfCnpj(value)
   if (clean.length === 11) return `***.***.${clean.slice(6, 9)}-${clean.slice(9)}`

@@ -37,6 +37,7 @@ describe('registration and contact form validation', () => {
     fireEvent.change(email, { target: { value: 'PESSOA@example.invalid' } })
     expect(email.value).toBe('pessoa@example.invalid')
     expect(screen.queryByText('E-mail inválido')).toBeNull()
+    fireEvent.change(document.getElementById('signup-document'), { target: { value: '52998224725' } })
     fireEvent.change(name, { target: { value: 'João 123 Silva' } })
     fireEvent.change(screen.getByLabelText(/Organização/), { target: { value: '3M' } })
     fireEvent.change(screen.getByLabelText(/Cargo ou vínculo/), { target: { value: 'QA' } })
@@ -49,6 +50,7 @@ describe('registration and contact form validation', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       nomeCompleto: 'João Silva',
       email: 'pessoa@example.invalid',
+      documento: '52998224725',
       organizacao: '3M',
       cargoVinculo: 'QA',
     })

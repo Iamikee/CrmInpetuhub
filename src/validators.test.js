@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeEmail,
   normalizeFullName,
+  formatCpfCnpjInput,
+  sanitizeCpfCnpjInput,
   sanitizeNameInput,
   validateEmail,
   validateFullName,
+  validateCpfCnpjInput,
   validateIdentityFields,
   validateOrganization,
   validateRole,
@@ -54,5 +57,16 @@ describe('shared field validation', () => {
       organizacao: 'Informe uma organização válida',
       cargoVinculo: 'Informe um cargo ou vínculo válido',
     })
+  })
+
+  it('limits and masks CPF and alphanumeric CNPJ without changing numeric CNPJ checks', () => {
+    expect(sanitizeCpfCnpjInput('119671989690000000', 'PF')).toBe('11967198969')
+    expect(formatCpfCnpjInput('11967198969', 'PF')).toBe('119.671.989-69')
+    expect(validateCpfCnpjInput('11967198969', 'PF')).toBe('')
+
+    expect(sanitizeCpfCnpjInput('12abc34501de35678900', 'PJ')).toBe('12ABC34501DE35')
+    expect(formatCpfCnpjInput('12ABC34501DE35', 'PJ')).toBe('12.ABC.345/01DE-35')
+    expect(validateCpfCnpjInput('12ABC34501DE35', 'PJ')).toBe('')
+    expect(validateCpfCnpjInput('11222333000180', 'PJ')).toBe('CNPJ inválido')
   })
 })

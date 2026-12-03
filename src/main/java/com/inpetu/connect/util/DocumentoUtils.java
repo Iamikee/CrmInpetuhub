@@ -1,15 +1,33 @@
 package com.inpetu.connect.util;
 
+import java.util.Locale;
+
 public final class DocumentoUtils {
     private DocumentoUtils() {}
 
     public static String limpar(String valor) {
-        return valor == null ? "" : valor.replaceAll("\\D", "");
+        return valor == null ? "" : valor.replaceAll("[. /-]", "").toUpperCase(Locale.ROOT);
+    }
+
+    public static String normalizarDocumento(String valor) {
+        return valor == null ? null : limpar(valor);
+    }
+
+    public static boolean cpfComTamanhoValido(String valor) {
+        return valor != null && valor.matches("\\d{11}");
+    }
+
+    public static boolean cnpjComTamanhoValido(String valor) {
+        return valor != null && valor.length() == 14;
+    }
+
+    public static boolean cnpjComFormatoValido(String valor) {
+        return cnpjComTamanhoValido(valor) && valor.matches("[A-Z0-9]{12}\\d{2}");
     }
 
     public static boolean cpfValido(String valor) {
         String cpf = limpar(valor);
-        if (cpf.length() != 11 || !cpf.matches("\\d{11}") || cpf.matches("(\\d)\\1{10}")) return false;
+        if (!cpfComTamanhoValido(cpf) || cpf.matches("(\\d)\\1{10}")) return false;
         int primeiro = calcularCpf(cpf, 9);
         int segundo = calcularCpf(cpf, 10);
         return cpf.charAt(9) - '0' == primeiro && cpf.charAt(10) - '0' == segundo;
@@ -17,7 +35,9 @@ public final class DocumentoUtils {
 
     public static boolean cnpjValido(String valor) {
         String cnpj = limpar(valor);
-        if (cnpj.length() != 14 || !cnpj.matches("\\d{14}") || cnpj.matches("(\\d)\\1{13}")) return false;
+        if (!cnpjComFormatoValido(cnpj)) return false;
+        if (!cnpj.matches("\\d{14}")) return true;
+        if (cnpj.matches("(\\d)\\1{13}")) return false;
         int primeiro = calcularCnpj(cnpj, new int[] {5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2});
         int segundo = calcularCnpj(cnpj, new int[] {6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2});
         return cnpj.charAt(12) - '0' == primeiro && cnpj.charAt(13) - '0' == segundo;

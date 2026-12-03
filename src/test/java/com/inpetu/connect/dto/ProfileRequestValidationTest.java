@@ -158,11 +158,33 @@ class ProfileRequestValidationTest {
     @Test
     void acceptsNormalizedNamesInternationalLettersAndTheAllowedThreeMOrganization() {
         var request = new CadastroPublicoRequest(
-                "  João   da Silva  ", "Joana@Example.org", "", "3M", "P&D", "SenhaSegura123");
+                "  João   da Silva  ", "Joana@Example.org", "", "3M", "P&D", "SenhaSegura123",
+                "PF", "52998224725");
 
         assertTrue(validator.validate(request).isEmpty());
         assertEquals("João da Silva", request.nomeCompleto());
         assertEquals("joana@example.org", request.email());
+    }
+
+    @Test
+    void validatesCpfAndCnpjLengthsAndAcceptsAlphanumericCnpjFormat() {
+        assertFieldRejected(new CadastroPublicoRequest(
+                "Joana Silva", "joana@example.org", "", "InPETU", "Pesquisadora", "SenhaSegura123", "PF", "5299822472"),
+                "cpfComTamanhoValido");
+        assertFieldRejected(new CadastroPublicoRequest(
+                "Joana Silva", "joana@example.org", "", "InPETU", "Pesquisadora", "SenhaSegura123", "PF", "529982247255"),
+                "cpfComTamanhoValido");
+        assertFieldRejected(new CadastroPublicoRequest(
+                "Joana Silva", "joana@example.org", "", "InPETU", "Pesquisadora", "SenhaSegura123", "PJ", "12ABC34501DE3"),
+                "cnpjComTamanhoValido");
+        assertFieldRejected(new CadastroPublicoRequest(
+                "Joana Silva", "joana@example.org", "", "InPETU", "Pesquisadora", "SenhaSegura123", "PJ", "12ABC34501DE350"),
+                "cnpjComTamanhoValido");
+
+        var cnpj = new CadastroPublicoRequest(
+                "Joana Silva", "joana@example.org", "", "InPETU", "Pesquisadora", "SenhaSegura123", "PJ", "12abc34501de35");
+        assertEquals("12ABC34501DE35", cnpj.documento());
+        assertTrue(validator.validate(cnpj).isEmpty());
     }
 
     @Test

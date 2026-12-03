@@ -223,7 +223,8 @@ class AuthControllerTest {
     }
 
     private CadastroPublicoRequest signup(String email) {
-        return new CadastroPublicoRequest("Person Example", email, null, "Example Org", "Researcher", randomSecret());
+        return new CadastroPublicoRequest(
+            "Person Example", email, null, "Example Org", "Researcher", randomSecret(), "PF", "52998224725");
     }
 
     private static String randomSecret() {

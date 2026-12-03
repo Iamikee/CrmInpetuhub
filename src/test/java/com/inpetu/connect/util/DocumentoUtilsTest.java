@@ -50,6 +50,13 @@ class DocumentoUtilsTest {
 
     @Test
     void cnpjAlfanumericoRecusado() {
-        assertFalse(DocumentoUtils.cnpjValido("12ABC34501DE35"));
+        assertTrue(DocumentoUtils.cnpjValido("12abc34501de35"));
+    }
+
+    @Test
+    void normalizaCnpjAlfanumericoSemCalcularDigitosVerificadores() {
+        assertTrue(DocumentoUtils.cnpjComFormatoValido(DocumentoUtils.normalizarDocumento("12.abc.345/01de-35")));
+        assertFalse(DocumentoUtils.cnpjComFormatoValido("12ABC34501DE3"));
+        assertFalse(DocumentoUtils.cnpjComFormatoValido("12ABC34501DE3X"));
     }
 }

@@ -30,6 +30,7 @@ public record CadastroPublicoRequest(
     String cargoVinculo,
     @NotBlank @Size(min = 8, max = 64) String senha,
     @Pattern(regexp = "PF|PJ", message = "O tipo de documento deve ser PF ou PJ.") String tipoDocumento,
+    @NotBlank(message = "Informe o CPF ou CNPJ.")
     String documento
 ) {
     public CadastroPublicoRequest(String nomeCompleto, String email, String telefone,
@@ -37,11 +38,30 @@ public record CadastroPublicoRequest(
         this(nomeCompleto, email, telefone, organizacao, cargoVinculo, senha, "PF", null);
     }
 
+    @AssertTrue(message = "O CPF deve ter exatamente 11 dígitos.")
+    public boolean isCpfComTamanhoValido() {
+        return !"PF".equals(tipoDocumento) || DocumentoUtils.cpfComTamanhoValido(documento);
+    }
+
+    @AssertTrue(message = "O CNPJ deve ter exatamente 14 caracteres.")
+    public boolean isCnpjComTamanhoValido() {
+        return !"PJ".equals(tipoDocumento) || DocumentoUtils.cnpjComTamanhoValido(documento);
+    }
+
+    @AssertTrue(message = "O CNPJ deve conter letras ou números e terminar com dois dígitos.")
+    public boolean isCnpjComFormatoValido() {
+        return !"PJ".equals(tipoDocumento) || !DocumentoUtils.cnpjComTamanhoValido(documento)
+            || DocumentoUtils.cnpjComFormatoValido(documento);
+    }
+
     @AssertTrue(message = "CPF ou CNPJ inválido.")
     public boolean isDocumentoValido() {
-        if (documento == null || documento.isBlank()) return true;
-        if ("PF".equals(tipoDocumento)) return DocumentoUtils.cpfValido(documento);
-        if ("PJ".equals(tipoDocumento)) return DocumentoUtils.cnpjValido(documento);
+        if ("PF".equals(tipoDocumento)) {
+            return !DocumentoUtils.cpfComTamanhoValido(documento) || DocumentoUtils.cpfValido(documento);
+        }
+        if ("PJ".equals(tipoDocumento)) {
+            return !DocumentoUtils.cnpjComFormatoValido(documento) || DocumentoUtils.cnpjValido(documento);
+        }
         return false;
     }
 
@@ -51,7 +71,7 @@ public record CadastroPublicoRequest(
         organizacao = apararEspacos(organizacao);
         cargoVinculo = apararEspacos(cargoVinculo);
         tipoDocumento = tipoDocumento == null ? "PF" : tipoDocumento.toUpperCase(Locale.ROOT);
-        documento = documento == null ? null : documento.replaceAll("\\D", "");
+        documento = DocumentoUtils.normalizarDocumento(documento);
     }
 
     private static String normalizarEspacos(String value) {
