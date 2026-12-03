@@ -154,6 +154,47 @@ class CadastroConfirmacaoFluxoTest {
     }
 
     @Test
+    void endpointRejeitaComprimentosIncorretosEArmazenaCnpjAlfanumerico() throws Exception {
+        mvc.perform(post(SIGNUP_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(signupJson(uniqueTestEmail(), randomSecret(), "PF", "119671989690000000")))
+            .andExpect(status().isBadRequest())
+            .andExpect(result -> assertTrue(result.getResponse().getContentAsString()
+                .contains("O CPF deve ter exatamente 11 dígitos.")));
+
+        mvc.perform(post(SIGNUP_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(signupJson(uniqueTestEmail(), randomSecret(), "PF", "5299822472")))
+            .andExpect(status().isBadRequest())
+            .andExpect(result -> assertTrue(result.getResponse().getContentAsString()
+                .contains("O CPF deve ter exatamente 11 dígitos.")));
+
+        mvc.perform(post(SIGNUP_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(signupJson(uniqueTestEmail(), randomSecret(), "PJ", "12ABC34501DE3")))
+            .andExpect(status().isBadRequest())
+            .andExpect(result -> assertTrue(result.getResponse().getContentAsString()
+                .contains("O CNPJ deve ter exatamente 14 caracteres.")));
+
+        mvc.perform(post(SIGNUP_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(signupJson(uniqueTestEmail(), randomSecret(), "PJ", "12ABC34501DE350")))
+            .andExpect(status().isBadRequest())
+            .andExpect(result -> assertTrue(result.getResponse().getContentAsString()
+                .contains("O CNPJ deve ter exatamente 14 caracteres.")));
+
+        String email = "cpf-cnpj-050@example.invalid";
+        mvc.perform(post(SIGNUP_URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(signupJson(email, randomSecret(), "PJ", "12abc34501de35")))
+            .andExpect(status().isAccepted());
+
+        CadastroPendente pending = pendentes.findByEmailIgnoreCase(email).orElseThrow();
+        assertEquals("12ABC34501DE35", pending.getCnpjDocumento());
+        emailSender.takeCode();
+    }
+
+    @Test
     void codigoExpiradoNaoConfirmaCadastro() throws Exception {
         String email = uniqueTestEmail();
 
@@ -335,8 +376,12 @@ class CadastroConfirmacaoFluxoTest {
     }
 
     private String signupJson(String email, String password) throws Exception {
+        return signupJson(email, password, "PJ", "12ABC34501DE35");
+    }
+
+    private String signupJson(String email, String password, String documentType, String document) throws Exception {
         return objectMapper.writeValueAsString(new SignupBody(
-            "Pessoa de Teste", email, null, "Organizacao de Teste", "Vinculo de Teste", password));
+            "Pessoa de Teste", email, null, "Organizacao de Teste", "Vinculo de Teste", password, documentType, document));
     }
 
     private String confirmJson(String token) throws Exception {
@@ -407,7 +452,8 @@ class CadastroConfirmacaoFluxoTest {
     }
 
     private record SignupBody(String nomeCompleto, String email, String telefone,
-                              String organizacao, String cargoVinculo, String senha) {}
+                              String organizacao, String cargoVinculo, String senha,
+                              String tipoDocumento, String documento) {}
     private record ConfirmBody(String token) {}
     private record ConfirmCodeBody(String email, String codigo) {}
     private record ResendBody(String email) {}

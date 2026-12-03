@@ -195,6 +195,11 @@ public class AuthController {
             case "email" -> "Informe um e-mail válido.";
             case "codigo" -> "Informe o código de seis dígitos.";
             case "novaSenha" -> "A nova senha deve ter entre 8 e 64 caracteres.";
+            case "cpfComTamanhoValido" -> "O CPF deve ter exatamente 11 dígitos.";
+            case "cnpjComTamanhoValido" -> "O CNPJ deve ter exatamente 14 caracteres.";
+            case "cnpjComFormatoValido" -> "O CNPJ deve conter letras ou números e terminar com dois dígitos.";
+            case "documento" -> "Informe o CPF ou CNPJ.";
+            case "documentoValido" -> "CPF ou CNPJ inválido.";
             default -> "Revise os dados informados.";
         };
         return ResponseEntity.badRequest().body(Map.of("mensagem", message));
