@@ -7,6 +7,7 @@ describe('profile role labels', () => {
     [2, 'Gestor de espaços'],
     [3, 'Atendente'],
     [4, 'Solicitante'],
+    [5, 'Desenvolvedor / Admin'],
   ])('labels profile %i as %s', (perfil, label) => {
     expect(getProfileRoleLabel({ perfil })).toBe(label)
   })
@@ -14,6 +15,15 @@ describe('profile role labels', () => {
   it('does not repeat a role already present in the account name', () => {
     expect(getProfileMenuRole({ nome: 'Coordenador InPETU', perfil: 1 })).toBe('')
     expect(getProfileMenuRole({ nome: 'Ana Silva', perfil: 1 })).toBe('Coordenador')
+  })
+
+  it('uses display-only cargo text without changing the access profile label', () => {
+    const user = { nome: 'Coordenador InPETU', perfil: 1, cargo: 'Desenvolvedor / Admin' }
+
+    expect(getProfileMenuRole(user)).toBe('Desenvolvedor / Admin')
+    expect(getProfileRoleLabel(user)).toBe('Coordenador')
+    expect(getProfileMenuRole({ ...user, cargo: 'Coordenador' })).toBe('')
+    expect(getProfileMenuRole({ ...user, cargo: '' })).toBe('')
   })
 })
 

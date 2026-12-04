@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, DialogPanel, DialogTitle, Menu, MenuButton, MenuItem, MenuItems, Tab, TabGroup, TabList, TabPanel, TabPanels, Transition, TransitionChild } from '@headlessui/react'
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, DoorOpen, Download, Eye, EyeOff, ExternalLink, FileText, Filter, GraduationCap, Home as HomeIcon, LayoutDashboard, ListChecks, LockKeyhole, Mail, MapPin, Menu as MenuIcon, MessageCircle, Moon, MoreHorizontal, Plus, Search, ShieldCheck, Sun, Users, X } from 'lucide-react'
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, DoorOpen, Download, Eye, EyeOff, ExternalLink, FileText, Filter, GraduationCap, Home as HomeIcon, LayoutDashboard, ListChecks, LockKeyhole, Mail, MapPin, Menu as MenuIcon, MessageCircle, Moon, MoreHorizontal, Plus, Search, ShieldCheck, Sun, UserRound, Users, X } from 'lucide-react'
 import { personas, personaQuotaLabel } from './personas.js'
 import { formatRelativeNotificationDate, groupNotificationsByDay, normalizeNotificationMessage, notificationDestination } from './notifications.js'
 import { brazilianAreaCodes, formatPhoneNumber, formatPhoneSubscriber, hasPhoneInput, isValidPhoneNumber, normalizePhoneToE164, parsePhoneParts, phoneCountryCodes, phoneNumberFromParts } from './phone.js'
@@ -89,7 +89,8 @@ export function shouldRedirectCrmUserToPanel(user, pathname, search, muralRouteC
     && !(currentPath === '/mural' && muralRouteCanRemainPublic)
 }
 export const getProfileMenuRole = user => {
-  const role = getProfileRoleLabel(user)
+  const displayRole = typeof user?.cargo === 'string' ? user.cargo.trim() : ''
+  const role = displayRole || getProfileRoleLabel(user)
   const name = String(user?.nome || user?.nomeCompleto || '').trim()
   return name.toLocaleLowerCase('pt-BR').includes(role.toLocaleLowerCase('pt-BR')) ? '' : role
 }
@@ -1229,11 +1230,85 @@ export function ProfileDialog({ open, close, user, onUserUpdate }) {
     </div>}
   </Modal>
 }
+export function ProfileIdentity({ name, role }) {
+  const displayName = String(name || 'Perfil')
+  const displayRole = String(role || '').trim()
+  return <span className="profile-meta">
+    <strong title={displayName}>{displayName}</strong>
+    {displayRole && <small title={displayRole}>{displayRole}</small>}
+  </span>
+}
+
+function ProfileMenuActions({ mobile = false, onCloseMobile, onOpenProfile, onNavigateReservations, onLogout, showTeamPanel }) {
+  const primaryActions = [
+    { key: 'profile', label: 'Meu perfil', Icon: UserRound, onClick: onOpenProfile },
+    { key: 'reservations', label: 'Minhas reservas', Icon: CalendarDays, onClick: onNavigateReservations },
+  ]
+  if (showTeamPanel) primaryActions.push({ key: 'team', label: 'Painel da equipe', Icon: LayoutDashboard, href: '/paineladm' })
+  const signOut = { key: 'sign-out', label: 'Sair da conta', mobileLabel: 'Sair', Icon: DoorOpen, onClick: onLogout }
+  const renderAction = action => {
+    const Icon = action.Icon
+    const label = mobile ? action.mobileLabel || action.label : action.label
+    const handleClick = () => {
+      action.onClick?.()
+      if (mobile) onCloseMobile?.()
+    }
+    const content = action.href
+      ? <a href={action.href} onClick={handleClick}><Icon size={18} aria-hidden="true" /><span>{label}</span></a>
+      : <button type="button" className={action.key === 'sign-out' ? 'profile-menu-signout' : undefined} onClick={handleClick}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>
+    return mobile
+      ? <div key={action.key} className="mobile-nav-profile-action">{content}</div>
+      : <MenuItem key={action.key}>{content}</MenuItem>
+  }
+
+  return <>
+    {primaryActions.map(renderAction)}
+    <div className="profile-menu-divider" role="separator" />
+    {renderAction(signOut)}
+  </>
+}
+
+function ProfileMenuFocusBehavior({ open, onOpenChange, triggerRef, menuRef }) {
+  useEffect(() => onOpenChange(open), [open, onOpenChange])
+  useEffect(() => {
+    if (!open) return undefined
+    const handleOutsidePointerDown = event => {
+      if (triggerRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return
+      window.setTimeout(() => {
+        if (!menuRef.current?.isConnected) triggerRef.current?.focus({ preventScroll: true })
+      }, 0)
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown, true)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown, true)
+  }, [menuRef, open, triggerRef])
+  return null
+}
+
+function trapProfileMenuTab(event) {
+  if (event.key !== 'Tab') return
+  const items = [...event.currentTarget.querySelectorAll('button:not(:disabled), a[href]')]
+  if (!items.length) return
+  const activeItemId = event.currentTarget.getAttribute('aria-activedescendant')
+  const currentIndex = items.findIndex(item => item.id === activeItemId || item === document.activeElement)
+  const key = event.shiftKey
+    ? currentIndex <= 0 ? 'End' : 'ArrowUp'
+    : currentIndex < 0 || currentIndex === items.length - 1 ? 'Home' : 'ArrowDown'
+  event.preventDefault()
+  event.stopPropagation()
+  event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+  }))
+}
+
 function Header({ view, setView, openLogin, user, onLogout, onUserUpdate, optionalNavigation = [] }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileDetailsOpen, setProfileDetailsOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [compact, setCompact] = useState(false)
   const [theme, setTheme] = useState(readThemePreference)
+  const profileTriggerRef = useRef(null)
+  const profileMenuRef = useRef(null)
   useEffect(() => {
     const updateCompact = () => setCompact(window.scrollY > 24)
     updateCompact()
@@ -1250,10 +1325,64 @@ function Header({ view, setView, openLogin, user, onLogout, onUserUpdate, option
   }
   const goTo = (id) => { setView('home'); setMenuOpen(false); window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0) }
   const perfilLabel = getProfileMenuRole(user)
-  return <header className={`site-header reference-header ${compact ? 'site-header-compact' : ''} ${menuOpen ? 'site-header-menu-open' : ''}`}><div className="header-inner"><button className="logo-button" aria-label="InPETU hub — página inicial" onClick={() => { setView(user && !isCrmUser(user) ? 'portal' : 'home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Logo variant={theme === 'dark' ? 'horizontalDark' : 'horizontalLight'} /></button>
-    <nav id="public-navigation" className={`main-nav ${menuOpen ? 'nav-open' : ''}`}><button className={view === 'home' || view === 'portal' ? 'nav-active' : ''} onClick={() => { setView(user && !isCrmUser(user) ? 'portal' : 'home'); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenuOpen(false) }}>{user && !isCrmUser(user) ? 'Meu portal' : 'Início'}</button><button onClick={() => goTo('spaces')}>Nossos Espaços</button>{optionalNavigation.map(item => <button key={item.view} className={view === item.view ? 'nav-active' : ''} onClick={() => { setView(item.view); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenuOpen(false) }}>{item.label}</button>)}<button className={view === 'help' ? 'nav-active' : ''} onClick={() => { setView('help'); setMenuOpen(false) }}>Fale Conosco</button>{!user && <button className="mobile-nav-login" onClick={() => { openLogin(); setMenuOpen(false) }}>Entrar</button>}</nav>
-    <div className="header-actions">{user ? <div className="profile-control"><NotificationCenter user={user} onNavigate={destination => { setView(destination === 'support' ? 'help' : 'reservations'); setMenuOpen(false) }} /><Menu as="div" className="profile-switcher"><MenuButton type="button" className="profile-trigger" aria-label={`Menu da conta de ${user.nome || user.email || 'usuário'}`}><Avatar user={user} tamanho={36} className="profile-avatar" /><span className="profile-meta"><strong>{user.nome || user.email || 'Perfil'}</strong>{perfilLabel && <small>{perfilLabel}</small>}</span><ChevronDown className="profile-chevron" size={16} aria-hidden="true" /></MenuButton><MenuItems className="profile-menu"><MenuItem><button type="button" onClick={() => setProfileDetailsOpen(true)}>Meu perfil</button></MenuItem><MenuItem><button type="button" onClick={() => setView('reservations')}>Minhas reservas</button></MenuItem>{isCrmUser(user) && <MenuItem><a href="/paineladm">Painel da equipe</a></MenuItem>}<div className="profile-menu-divider" role="separator" /><MenuItem><button type="button" className="profile-menu-signout" onClick={() => onLogout?.()}>Sair da conta</button></MenuItem></MenuItems></Menu><ProfileDialog open={profileDetailsOpen} close={() => setProfileDetailsOpen(false)} user={user} onUserUpdate={onUserUpdate} /></div> : <button className="team-link reference-login" onClick={() => { openLogin(); setMenuOpen(false) }}>Entrar</button>}<button type="button" className="public-theme-toggle icon-button" aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} aria-pressed={theme === 'dark'} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button></div><button className="mobile-menu icon-button" aria-controls="public-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}><MenuIcon /></button>
-  </div></header>
+  return <header className={`site-header reference-header ${compact ? 'site-header-compact' : ''} ${menuOpen ? 'site-header-menu-open' : ''} ${profileMenuOpen ? 'profile-menu-open' : ''}`}>
+    <div className="header-inner">
+      <button className="logo-button" aria-label="InPETU hub — página inicial" onClick={() => { setView(user && !isCrmUser(user) ? 'portal' : 'home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+        <Logo variant={theme === 'dark' ? 'horizontalDark' : 'horizontalLight'} />
+      </button>
+      <nav id="public-navigation" className={`main-nav ${menuOpen ? 'nav-open' : ''}`}>
+        <button className={view === 'home' || view === 'portal' ? 'nav-active' : ''} onClick={() => { setView(user && !isCrmUser(user) ? 'portal' : 'home'); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenuOpen(false) }}>
+          {user && !isCrmUser(user) ? 'Meu portal' : 'Início'}
+        </button>
+        <button onClick={() => goTo('spaces')}>Nossos Espaços</button>
+        {optionalNavigation.map(item => <button key={item.view} className={view === item.view ? 'nav-active' : ''} onClick={() => { setView(item.view); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenuOpen(false) }}>{item.label}</button>)}
+        <button className={view === 'help' ? 'nav-active' : ''} onClick={() => { setView('help'); setMenuOpen(false) }}>Fale Conosco</button>
+        {!user && <button className="mobile-nav-login" onClick={() => { openLogin(); setMenuOpen(false) }}>Entrar</button>}
+        {user && <section className="mobile-nav-profile-actions" aria-label="Ações da conta">
+          <ProfileMenuActions
+            mobile
+            onCloseMobile={() => setMenuOpen(false)}
+            onOpenProfile={() => setProfileDetailsOpen(true)}
+            onNavigateReservations={() => setView('reservations')}
+            onLogout={() => onLogout?.()}
+            showTeamPanel={isCrmUser(user)}
+          />
+        </section>}
+      </nav>
+      <div className="header-actions">
+        {user
+          ? <div className="profile-control">
+              <NotificationCenter user={user} onNavigate={destination => { setView(destination === 'support' ? 'help' : 'reservations'); setMenuOpen(false) }} />
+              <Menu as="div" className={`profile-switcher${profileMenuOpen ? ' profile-menu-open' : ''}`}>
+                {({ open }) => <>
+                  <ProfileMenuFocusBehavior open={open} onOpenChange={setProfileMenuOpen} triggerRef={profileTriggerRef} menuRef={profileMenuRef} />
+                  <MenuButton ref={profileTriggerRef} type="button" className="profile-trigger" aria-label={`Menu da conta de ${user.nome || user.email || 'usuário'}`}>
+                    <Avatar user={user} tamanho={36} className="profile-avatar" />
+                    <ProfileIdentity name={user.nome || user.nomeCompleto || user.email} role={perfilLabel} />
+                    <ChevronDown className="profile-chevron" size={16} aria-hidden="true" />
+                  </MenuButton>
+                  <MenuItems ref={profileMenuRef} className="profile-menu" modal={false} onKeyDownCapture={trapProfileMenuTab}>
+                    <ProfileMenuActions
+                      onOpenProfile={() => setProfileDetailsOpen(true)}
+                      onNavigateReservations={() => setView('reservations')}
+                      onLogout={() => onLogout?.()}
+                      showTeamPanel={isCrmUser(user)}
+                    />
+                  </MenuItems>
+                </>}
+              </Menu>
+              <ProfileDialog open={profileDetailsOpen} close={() => setProfileDetailsOpen(false)} user={user} onUserUpdate={onUserUpdate} />
+            </div>
+          : <button className="team-link reference-login" onClick={() => { openLogin(); setMenuOpen(false) }}>Entrar</button>}
+        <button type="button" className="public-theme-toggle icon-button" aria-label={theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} aria-pressed={theme === 'dark'} onClick={toggleTheme}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+      </div>
+      <button type="button" className="mobile-menu icon-button" aria-controls="public-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}>
+        <MenuIcon />
+      </button>
+    </div>
+  </header>
 }
 export function SpaceCardAction({ space, onConsultSpace, onRequestReservation, onClose }) {
   const unavailable = space.ativo === false

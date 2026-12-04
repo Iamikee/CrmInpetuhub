@@ -3189,3 +3189,121 @@ body .public-app .help-form .form-footnote {
     overflow-wrap: anywhere;
   }
 }
+
+.public-app .reference-header .profile-switcher {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.public-app .reference-header .profile-trigger {
+  width: 100%;
+  height: 48px;
+  min-width: 0;
+  min-height: 48px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.public-app .reference-header .profile-meta {
+  min-width: 0;
+  max-width: 160px;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.public-app .reference-header .profile-meta strong,
+.public-app .reference-header .profile-meta small {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.public-app .reference-header .profile-chevron {
+  flex: 0 0 16px;
+  align-self: center;
+  margin-left: auto;
+}
+
+.public-app .reference-header .profile-trigger:focus-visible {
+  outline: 3px solid var(--color-brand-accessible);
+  outline-offset: 3px;
+}
+
+.public-app .profile-menu button,
+.public-app .profile-menu a {
+  min-height: 44px;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.public-app .profile-menu button svg,
+.public-app .profile-menu a svg {
+  flex: 0 0 18px;
+  color: currentColor;
+}
+
+.public-app .profile-menu .profile-menu-signout {
+  color: var(--color-danger);
+}
+
+.public-app .profile-menu-divider {
+  margin-block: 6px;
+}
+
+.mobile-nav-profile-actions {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  body .public-app .mobile-nav-profile-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  body .public-app .site-header-menu-open.profile-menu-open .mobile-nav-profile-actions {
+    display: none;
+  }
+
+  body .public-app .mobile-nav-profile-action button,
+  body .public-app .mobile-nav-profile-action a {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  body .public-app .mobile-nav-profile-action button:hover,
+  body .public-app .mobile-nav-profile-action button:focus-visible,
+  body .public-app .mobile-nav-profile-action a:hover,
+  body .public-app .mobile-nav-profile-action a:focus-visible {
+    background: var(--color-surface-muted);
+    color: var(--color-text);
+  }
+
+  body .public-app .mobile-nav-profile-action svg {
+    flex: 0 0 18px;
+    color: currentColor;
+  }
+
+  body .public-app .mobile-nav-profile-action .profile-menu-signout {
+    color: var(--color-danger);
+  }
+}
