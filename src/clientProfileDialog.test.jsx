@@ -183,6 +183,31 @@ describe('client profile dialog', () => {
     expect(within(dialog).getByText('Solicitante')).toBeTruthy()
   })
 
+  it('selects Admin directly and keeps the confirmation in the same ficha on tab changes', async () => {
+    const client = { idUsuario: 12, idPerfil: 4, nomeCompleto: 'Pessoa de teste', ativo: true }
+    const onRequestAdminCode = vi.fn().mockResolvedValue({})
+    const onRole = vi.fn().mockResolvedValue({ ...client, idPerfil: 5 })
+    render(<ClientProfileDialog client={client} reservations={[]} tickets={[]} auditItems={[]}
+      close={vi.fn()} canManageRole onRequestAdminCode={onRequestAdminCode} onRole={onRole} />)
+
+    const dialog = await screen.findByRole('dialog', { name: client.nomeCompleto })
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso na ficha' }), { target: { value: '5' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Enviar código por e-mail' }))
+    const code = await within(dialog).findByRole('textbox', { name: 'Código de confirmação' })
+    expect(onRequestAdminCode).toHaveBeenCalledWith(client)
+    expect(onRole).not.toHaveBeenCalled()
+
+    fireEvent.change(code, { target: { value: '123456' } })
+    fireEvent.blur(window)
+    fireEvent(document, new Event('visibilitychange'))
+    fireEvent.focus(window)
+    expect(within(dialog).getByRole('textbox', { name: 'Código de confirmação' }).value).toBe('123456')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar alteração' }))
+    expect(onRole).toHaveBeenCalledExactlyOnceWith(client, 5, '123456')
+    expect(await within(dialog).findByText('Perfil de acesso atualizado. A pessoa deverá entrar novamente.')).toBeTruthy()
+  })
+
   it('lets the team deactivate an active profile 3 account after confirming its identity', async () => {
     const client = {
       idUsuario: 12,

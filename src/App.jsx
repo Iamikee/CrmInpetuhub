@@ -1856,7 +1856,7 @@ function PersonaCombobox({ value, onChange }) {
     </div>
   </Combobox>
 }
-export function ClientProfileDialog({ client, reservations, tickets, auditItems, close, onSave, onPersona, onRole, canManageRole, onDeactivate, canDeactivate, canManageStatus, currentUserId, onStatus, canResetPassword, onResetPassword }) {
+export function ClientProfileDialog({ client, reservations, tickets, auditItems, close, onSave, onPersona, onRole, canManageRole, onRequestAdminCode, adminCodePending, onClearAdminCode, onDeactivate, canDeactivate, canManageStatus, currentUserId, onStatus, canResetPassword, onResetPassword }) {
   const [tab, setTab] = useState('Dados gerais')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({
@@ -1873,9 +1873,11 @@ export function ClientProfileDialog({ client, reservations, tickets, auditItems,
   const [personaValue, setPersonaValue] = useState(client?.idPersona ? String(client.idPersona) : '')
   const [personaBusy, setPersonaBusy] = useState(false)
   const [personaFeedback, setPersonaFeedback] = useState('')
-  const [profileValue, setProfileValue] = useState(String(client?.idPerfil || 4))
+  const [profileValue, setProfileValue] = useState(adminCodePending ? '5' : String(client?.idPerfil || 4))
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileFeedback, setProfileFeedback] = useState('')
+  const [adminCodeRequested, setAdminCodeRequested] = useState(Boolean(adminCodePending))
+  const [adminCode, setAdminCode] = useState('')
   const [deactivationOpen, setDeactivationOpen] = useState(false)
   const [deactivationReason, setDeactivationReason] = useState('')
   const [deactivationBusy, setDeactivationBusy] = useState(false)
@@ -1959,12 +1961,26 @@ export function ClientProfileDialog({ client, reservations, tickets, auditItems,
       setPersonaBusy(false)
     }
   }
-  async function saveProfileRole() {
+  function resetAdminCode() {
+    if (adminCodeRequested) onClearAdminCode?.()
+    setAdminCodeRequested(false)
+    setAdminCode('')
+  }
+  async function saveProfileRole(event) {
+    event.preventDefault()
     if (!profileChanged || profileBusy) return
+    const nextRole = Number(profileValue)
+    if (nextRole === 5 && (!onRequestAdminCode || (adminCodeRequested && adminCode.length !== 6))) return
     setProfileBusy(true)
     setProfileFeedback('')
     try {
-      const updated = await onRole(client, Number(profileValue))
+      if (nextRole === 5 && !adminCodeRequested) {
+        await onRequestAdminCode(client)
+        setAdminCodeRequested(true)
+        return
+      }
+      const updated = nextRole === 5 ? await onRole(client, nextRole, adminCode) : await onRole(client, nextRole)
+      resetAdminCode()
       setProfileValue(String(updated.idPerfil))
       setProfileFeedback('Perfil de acesso atualizado. A pessoa deverá entrar novamente.')
     } catch (profileError) {
@@ -2016,7 +2032,11 @@ export function ClientProfileDialog({ client, reservations, tickets, auditItems,
       setResetOpen(false)
     } catch (resetFailure) { setResetError(resetFailure.message) } finally { setResetBusy(false) }
   }
-  return <Modal open={Boolean(client)} close={close} title={client.nomeCompleto} wide>
+  return <Modal open={Boolean(client)} close={() => {
+    if (profileBusy) return
+    resetAdminCode()
+    close()
+  }} title={client.nomeCompleto} wide>
     <div className="client-profile-heading"><Avatar user={client} nome={client.nomeCompleto} tamanho={48} className="client-profile-avatar" /><div><p className="client-profile-intro">Ficha do usuário · dados e histórico</p><span className={`client-profile-status ${accountActive ? '' : 'client-profile-inactive'}`}><i />{accountActive ? 'Cadastro ativo' : 'Cadastro inativo'}</span></div></div>
     <div className="client-profile-tabs" role="tablist" aria-label="Seções da ficha do usuário">
       {clientProfileTabs.map(({ name, id, count }) => (
@@ -2033,18 +2053,35 @@ export function ClientProfileDialog({ client, reservations, tickets, auditItems,
           <small className="client-profile-private-note">Visível somente para a equipe autorizada.</small>
         </section>
         {canManageRole && <section className="client-persona-callout client-role-callout">
-          <div><strong><ShieldCheck size={16} /> Acesso ao sistema</strong><span>{getProfileRoleLabel(client)}</span><small>Gerencie o perfil e as permissões desta conta.</small></div>
-          <div className="client-persona-edit">
-            <label>Perfil de acesso<select aria-label="Perfil de acesso na ficha" className="persona-combobox-select" value={profileValue} onChange={event => { setProfileValue(event.target.value); setProfileFeedback('') }}>
-              <option value="1">Coordenador</option>
-              <option value="2">Gestor de Espaços</option>
-              <option value="3">Staff / Atendente</option>
+          <div><strong><ShieldCheck size={16} /> Acesso ao sistema</strong><span>Perfil atual: {getProfileRoleLabel(client)}</span></div>
+          <form className="form-stack client-persona-edit" onSubmit={saveProfileRole}>
+            <label>Perfil de acesso<select aria-label="Perfil de acesso na ficha" className="persona-combobox-select" value={profileValue} disabled={profileBusy} onChange={event => {
+              setProfileValue(event.target.value)
+              setProfileFeedback('')
+              resetAdminCode()
+            }}>
               <option value="4">Solicitante</option>
+              <option value="3">Staff / Atendente</option>
+              <option value="2">Gestor de Espaços</option>
+              <option value="1">Coordenador</option>
+              {onRequestAdminCode && <option value="5">Desenvolvedor / Admin</option>}
             </select></label>
-            <button type="button" className={`client-profile-action ${profileChanged ? 'persona-save-active' : ''}`} disabled={!profileChanged || profileBusy} onClick={saveProfileRole}>{profileBusy ? 'Salvando...' : 'Salvar perfil'}</button>
+            {adminCodeRequested && <>
+              <p className="form-footnote" role="status">Enviamos um código de seis dígitos para seu e-mail. Você pode trocar de aba e voltar a esta ficha. O código vale por 10 minutos.</p>
+              <label>Código de confirmação<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={adminCode} disabled={profileBusy} onChange={event => {
+                setAdminCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                setProfileFeedback('')
+              }} /></label>
+              <button type="button" className="table-action" disabled={profileBusy} onClick={() => {
+                resetAdminCode()
+                setProfileFeedback('')
+              }}>Voltar para o envio do código</button>
+            </>}
+            <button type="submit" className={`client-profile-action ${profileChanged ? 'persona-save-active' : ''}`} disabled={!profileChanged || profileBusy || (adminCodeRequested && adminCode.length !== 6)}>
+              {profileBusy ? 'Aguarde...' : adminCodeRequested ? 'Confirmar alteração' : profileValue === '5' && profileChanged ? 'Enviar código por e-mail' : 'Salvar perfil'}
+            </button>
             {profileFeedback && <p className={profileFeedback.includes('atualizado') ? 'success-note' : 'form-message'} role="status">{profileFeedback}</p>}
-          </div>
-          <small className="client-profile-private-note">Disponível somente para coordenadores.</small>
+          </form>
         </section>}
         {canResetPassword && (resetOpen || resetResult) && <section className="client-password-reset" aria-label="Redefinir senha">
           {resetResult ? <div className="temporary-password-result"><strong>Senha temporária gerada</strong><p>Copie e repasse ao usuário agora. Ela não será exibida novamente.</p><div><code>{resetResult}</code><button type="button" onClick={() => navigator.clipboard.writeText(resetResult).catch(() => setResetError('Não foi possível copiar automaticamente. Selecione e copie a senha.'))}>Copiar</button></div></div> : <form onSubmit={resetPassword}>
