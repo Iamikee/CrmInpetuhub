@@ -26,4 +26,5 @@ public class Reserva {
     @Lob @Column(name = "observacao_negociacao") private String observacaoNegociacao;
     @Column(name = "data_negociacao") private LocalDateTime dataNegociacao;
     @Column(name = "id_usuario_negociacao") private Integer idUsuarioNegociacao;
+    @Transient private String motivoCancelamento;
 }

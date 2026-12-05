@@ -759,6 +759,14 @@ body {
   white-space: nowrap;
 }
 
+.crm-layout .crm-reservation .crm-res-main > .crm-cancellation-reason {
+  color: var(--color-text-muted);
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .crm-layout .crm-reservation .res-date-block { grid-column: 1; grid-row: 1; }
 .crm-layout .crm-reservation .crm-res-main { grid-column: 2; grid-row: 1; }
 .crm-layout .crm-reservation .quota-exceeded-badge { grid-column: 2; grid-row: 2; justify-self: start; }

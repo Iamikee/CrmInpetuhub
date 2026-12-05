@@ -4,7 +4,6 @@ import com.inpetu.connect.dto.ReservaRequest;
 import com.inpetu.connect.dto.ReservaSolicitanteResumo;
 import com.inpetu.connect.dto.CancelamentoRequest;
 import com.inpetu.connect.model.Reserva;
-import com.inpetu.connect.repository.ReservaRepository;
 import com.inpetu.connect.service.ReservaService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.Authentication;
@@ -21,7 +20,6 @@ class ReservaControllerTest {
     @Test
     void criacaoRetornaSomenteResumoSeguroParaSolicitante() {
         ReservaService service = mock(ReservaService.class);
-        ReservaRepository repository = mock(ReservaRepository.class);
         Authentication authentication = mock(Authentication.class);
         Reserva reserva = new Reserva();
         reserva.setIdReserva(15);
@@ -36,7 +34,7 @@ class ReservaControllerTest {
         when(service.criar(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(reserva);
 
-        ReservaSolicitanteResumo result = new ReservaController(service, repository).criar(
+        ReservaSolicitanteResumo result = new ReservaController(service).criar(
                 new ReservaRequest("Oficina", "Encontro", LocalDate.of(2026, 10, 12),
                         LocalTime.of(10, 0), LocalTime.of(11, 0), 2, null),
                 authentication);
@@ -51,20 +49,21 @@ class ReservaControllerTest {
     @Test
     void cancelamentoRetornaStatusAtualizadoEContatoDaReserva() {
         ReservaService service = mock(ReservaService.class);
-        ReservaRepository repository = mock(ReservaRepository.class);
         Authentication authentication = mock(Authentication.class);
         Reserva reserva = new Reserva();
         reserva.setIdReserva(15);
         reserva.setIdSolicitante(7);
         reserva.setStatusReserva("Cancelada");
         reserva.setTelefoneContato("48999999999");
+        reserva.setMotivoCancelamento("Cancelada automaticamente: sem aprovação até o horário agendado");
         when(authentication.getName()).thenReturn("solicitante@example.test");
         when(service.cancelar(15, "Mudança de agenda", "solicitante@example.test")).thenReturn(reserva);
 
-        ReservaSolicitanteResumo result = new ReservaController(service, repository).cancelar(15,
+        ReservaSolicitanteResumo result = new ReservaController(service).cancelar(15,
                 new CancelamentoRequest("Mudança de agenda"), authentication);
 
         assertEquals("Cancelada", result.statusReserva());
         assertEquals("48999999999", result.telefoneContato());
+        assertEquals(reserva.getMotivoCancelamento(), result.motivoCancelamento());
     }
 }
