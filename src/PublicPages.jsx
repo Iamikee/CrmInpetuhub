@@ -462,6 +462,7 @@ export function ReservationsPage({ items, spaces = [], onCancel, onBack, onRefre
               </div>
               <div className="reservation-status-group">
                 <span className={`reservation-status ${reservationStatusClass(item.statusReserva)}`}><i aria-hidden="true" />{reservationStatusLabel(item.statusReserva)}</span>
+                {item.statusReserva === 'Cancelada' && item.motivoCancelamento && <small className="reservation-cancellation-reason">Motivo: {item.motivoCancelamento}</small>}
                 {item.statusReserva === 'Pendente' && getIsoDayOfWeek(item.dataReserva) === 7 && <small className="reservation-sunday-note">Pedido de domingo aguardando aprovação da equipe.</small>}
               </div>
               {(cancellationAllowed || showCancellationNotice) && <div className="reservation-action-row">

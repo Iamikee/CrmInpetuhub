@@ -18,13 +18,14 @@ public record ReservaSolicitanteResumo(
         Integer idEspaco,
         Integer idSolicitante,
         LocalDateTime dataSolicitacao,
-        String telefoneContato) {
+        String telefoneContato,
+        String motivoCancelamento) {
 
     public static ReservaSolicitanteResumo from(Reserva reserva) {
         return new ReservaSolicitanteResumo(reserva.getIdReserva(), reserva.getTituloEvento(),
                 reserva.getDescricaoFinalidade(), reserva.getDataReserva(), reserva.getHorarioInicio(),
                 reserva.getHorarioFim(), reserva.getQuantidadeParticipantes(), reserva.getStatusReserva(),
                 reserva.getIdEspaco(), reserva.getIdSolicitante(), reserva.getDataSolicitacao(),
-                reserva.getTelefoneContato());
+                reserva.getTelefoneContato(), reserva.getMotivoCancelamento());
     }
 }

@@ -1,7 +1,9 @@
 package com.inpetu.connect.repository;
 
 import com.inpetu.connect.model.Reserva;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.*;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -10,6 +12,17 @@ import java.util.Collection;
 
 public interface ReservaRepository extends JpaRepository<Reserva, Integer> {
     long countByStatusReserva(String statusReserva);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<Reserva> findById(Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reserva r where r.statusReserva = 'Pendente' "
+            + "and (r.dataReserva < :data or (r.dataReserva = :data and r.horarioInicio <= :hora)) "
+            + "order by r.dataReserva asc, r.horarioInicio asc, r.idReserva asc")
+    List<Reserva> findPendentesVencidasForUpdate(@Param("data") LocalDate data, @Param("hora") LocalTime hora,
+            Pageable pageable);
 
     @Query("select (count(r) > 0) from Reserva r where r.idEspaco = :espaco and r.dataReserva = :data and r.statusReserva in ('Confirmada', 'Pendente') and r.horarioInicio < :fim and r.horarioFim > :inicio")
     boolean existeConflito(@Param("espaco") Integer espaco, @Param("data") LocalDate data,

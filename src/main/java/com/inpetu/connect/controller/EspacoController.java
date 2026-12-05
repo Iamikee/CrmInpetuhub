@@ -10,6 +10,7 @@ import com.inpetu.connect.dto.HorarioFuncionamentoResponse;
 import com.inpetu.connect.repository.*;
 import com.inpetu.connect.service.ImageUploadService;
 import com.inpetu.connect.service.HorarioFuncionamentoService;
+import com.inpetu.connect.service.ReservaExpiracaoService;
 import com.inpetu.connect.service.ImageUploadService.StoredImage;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,7 @@ public class EspacoController {
     private final LogAuditoriaRepository auditoria;
     private final UsuarioRepository usuarios;
     private final HorarioFuncionamentoService horarios;
+    private final ReservaExpiracaoService expiracao;
     private final Path imageDirectory;
     public EspacoController(
         EspacoRepository espacos,
@@ -43,6 +45,7 @@ public class EspacoController {
         LogAuditoriaRepository auditoria,
         UsuarioRepository usuarios,
         HorarioFuncionamentoService horarios,
+        ReservaExpiracaoService expiracao,
         @Value("${app.upload.dir:uploads/inpetu}") String uploadDirectory
     ) {
         this.espacos = espacos;
@@ -51,6 +54,7 @@ public class EspacoController {
         this.auditoria = auditoria;
         this.usuarios = usuarios;
         this.horarios = horarios;
+        this.expiracao = expiracao;
         this.imageDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize().resolve("espacos");
     }
     @GetMapping public List<Espaco> listar() { return espacos.findAllByOrderByNomeEspaco(); }
@@ -72,8 +76,10 @@ public class EspacoController {
         return respostaImagem(espaco.getArquivoImagem(), espaco.getTipoImagem());
     }
     @GetMapping("/{id}/agenda") public List<?> agenda(@PathVariable Integer id, @RequestParam LocalDate data) {
+        expiracao.cancelarPendentesVencidas();
         return reservas.findByIdEspacoAndDataReservaOrderByHorarioInicio(id, data).stream()
             .filter(r -> !"Cancelada".equals(r.getStatusReserva()))
+            .filter(r -> !expiracao.pendenteVencida(r))
             .map(r -> Map.of(
                 "inicio", r.getHorarioInicio(),
                 "fim", r.getHorarioFim(),

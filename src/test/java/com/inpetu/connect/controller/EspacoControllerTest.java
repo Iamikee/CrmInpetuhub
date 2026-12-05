@@ -3,6 +3,7 @@ package com.inpetu.connect.controller;
 import com.inpetu.connect.dto.EspacoStatusRequest;
 import com.inpetu.connect.model.Espaco;
 import com.inpetu.connect.model.EspacoFoto;
+import com.inpetu.connect.model.Reserva;
 import com.inpetu.connect.model.Usuario;
 import com.inpetu.connect.repository.EspacoRepository;
 import com.inpetu.connect.repository.EspacoFotoRepository;
@@ -10,6 +11,7 @@ import com.inpetu.connect.repository.LogAuditoriaRepository;
 import com.inpetu.connect.repository.ReservaRepository;
 import com.inpetu.connect.repository.UsuarioRepository;
 import com.inpetu.connect.service.HorarioFuncionamentoService;
+import com.inpetu.connect.service.ReservaExpiracaoService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +27,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,13 +42,15 @@ class EspacoControllerTest {
     @Mock LogAuditoriaRepository auditoria;
     @Mock UsuarioRepository usuarios;
     @Mock HorarioFuncionamentoService horarios;
+    @Mock ReservaExpiracaoService expiracao;
     @Mock Authentication authentication;
     EspacoController controller;
     @TempDir Path tempDir;
 
     @BeforeEach
     void configurarController() {
-        controller = new EspacoController(espacos, reservas, fotos, auditoria, usuarios, horarios, tempDir.toString());
+        controller = new EspacoController(
+                espacos, reservas, fotos, auditoria, usuarios, horarios, expiracao, tempDir.toString());
     }
 
     @Test
@@ -97,6 +103,32 @@ class EspacoControllerTest {
     }
 
     @Test
+    void agendaExpiraPendentesAntesDeListarHorarios() {
+        when(reservas.findByIdEspacoAndDataReservaOrderByHorarioInicio(6, LocalDate.of(2026, 12, 5)))
+                .thenReturn(List.of());
+
+        assertTrue(controller.agenda(6, LocalDate.of(2026, 12, 5)).isEmpty());
+
+        verify(expiracao).cancelarPendentesVencidas();
+        verify(reservas).findByIdEspacoAndDataReservaOrderByHorarioInicio(6, LocalDate.of(2026, 12, 5));
+    }
+
+    @Test
+    void agendaOcultaPendenteVencidaAindaNaoProcessadaPeloLote() {
+        LocalDate data = LocalDate.of(2026, 12, 5);
+        Reserva vencida = reservaDeAgenda(801, data, "Pendente");
+        Reserva futura = reservaDeAgenda(802, data, "Pendente");
+        when(reservas.findByIdEspacoAndDataReservaOrderByHorarioInicio(6, data))
+                .thenReturn(List.of(vencida, futura));
+        when(expiracao.pendenteVencida(vencida)).thenReturn(true);
+
+        List<?> agenda = controller.agenda(6, data);
+
+        assertEquals(1, agenda.size());
+        assertEquals("Pendente", ((java.util.Map<?, ?>) agenda.get(0)).get("status"));
+    }
+
+    @Test
     void rejeitaImagemComTipoNaoPermitido() {
         MockMultipartFile imagem = new MockMultipartFile("imagem", "sala.gif", "image/gif", new byte[] {1, 2, 3});
 
@@ -130,6 +162,18 @@ class EspacoControllerTest {
         assertTrue(atualizado.getExigeAprovacaoManual());
         verify(auditoria).save(argThat(log -> "EDICAO_ESPACO".equals(log.getAcao())
             && Integer.valueOf(17).equals(log.getIdRegistroAfetado())));
+    }
+
+    private Reserva reservaDeAgenda(Integer id, LocalDate data, String status) {
+        Reserva reserva = new Reserva();
+        reserva.setIdReserva(id);
+        reserva.setIdEspaco(6);
+        reserva.setIdSolicitante(7);
+        reserva.setDataReserva(data);
+        reserva.setHorarioInicio(LocalTime.of(9, 0));
+        reserva.setHorarioFim(LocalTime.of(10, 0));
+        reserva.setStatusReserva(status);
+        return reserva;
     }
 
     @Test

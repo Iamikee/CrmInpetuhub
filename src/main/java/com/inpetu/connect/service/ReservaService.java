@@ -18,6 +18,9 @@ import java.time.temporal.ChronoUnit;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class ReservaService {
@@ -29,10 +32,12 @@ public class ReservaService {
     private final CancelamentoReservaRepository cancelamentos;
     private final LogAuditoriaRepository auditoria;
     private final NotificacaoService notificacoes;
+    private final ReservaExpiracaoService expiracao;
 
     public ReservaService(ReservaRepository reservas, EspacoRepository espacos, UsuarioRepository usuarios,
             CancelamentoReservaRepository cancelamentos, LogAuditoriaRepository auditoria,
-            NotificacaoService notificacoes, HorarioFuncionamentoService horarios) {
+            NotificacaoService notificacoes, HorarioFuncionamentoService horarios,
+            ReservaExpiracaoService expiracao) {
         this.reservas = reservas;
         this.espacos = espacos;
         this.horarios = horarios;
@@ -40,6 +45,7 @@ public class ReservaService {
         this.cancelamentos = cancelamentos;
         this.auditoria = auditoria;
         this.notificacoes = notificacoes;
+        this.expiracao = expiracao;
     }
 
     @Transactional
@@ -198,6 +204,7 @@ public class ReservaService {
         espacos.bloquearParaReserva(reserva.getIdEspaco());
         LocalDateTime canceladaEm = LocalDateTime.now();
         reserva.setStatusReserva("Cancelada");
+        reserva.setMotivoCancelamento(motivo.trim());
         reservas.save(reserva);
         CancelamentoReserva cancelamento = new CancelamentoReserva();
         cancelamento.setIdReserva(id);
@@ -269,7 +276,38 @@ public class ReservaService {
     }
 
     public List<Reserva> minhas(String email) {
-        return reservas.findByIdSolicitanteOrderByDataReservaDesc(usuarioAtivo(email).getIdUsuario());
+        Usuario solicitante = usuarioAtivo(email);
+        expiracao.cancelarPendentesVencidas();
+        List<Reserva> listadas = reservas.findByIdSolicitanteOrderByDataReservaDesc(solicitante.getIdUsuario());
+        return incluirMotivosCancelamento(ocultarPendentesVencidas(listadas));
+    }
+
+    public List<Reserva> listar(LocalDate data) {
+        expiracao.cancelarPendentesVencidas();
+        List<Reserva> listadas = data == null
+                ? reservas.findAll()
+                : reservas.findByDataReservaAndStatusReservaIn(
+                        data, List.of("Confirmada", "Pendente", "Cancelada"));
+        return incluirMotivosCancelamento(ocultarPendentesVencidas(listadas));
+    }
+
+    private List<Reserva> ocultarPendentesVencidas(List<Reserva> listadas) {
+        return listadas.stream().filter(reserva -> !expiracao.pendenteVencida(reserva)).toList();
+    }
+
+    private List<Reserva> incluirMotivosCancelamento(List<Reserva> listadas) {
+        List<Integer> ids = listadas.stream()
+                .map(Reserva::getIdReserva)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) return listadas;
+
+        Map<Integer, String> motivos = cancelamentos.findByIdReservaIn(ids).stream()
+                .collect(Collectors.toMap(CancelamentoReserva::getIdReserva,
+                        CancelamentoReserva::getMotivoCancelamento));
+        listadas.forEach(reserva -> reserva.setMotivoCancelamento(motivos.get(reserva.getIdReserva())));
+        return listadas;
     }
 
     private Usuario usuarioAtivo(String email) {

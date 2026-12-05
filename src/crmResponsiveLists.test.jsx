@@ -90,6 +90,28 @@ describe('CRM responsive lists', () => {
     expect(container.querySelectorAll('.crm-reservation')).toHaveLength(8)
   })
 
+  it('shows the cancellation reason in the team reservations list', async () => {
+    const motivo = 'Cancelada automaticamente: sem aprovação até o horário agendado'
+    vi.stubGlobal('fetch', vi.fn(async input => {
+      const path = new URL(input).pathname.replace('/api/v1', '')
+      const data = {
+        '/reservas': [{ ...reservations[0], statusReserva: 'Cancelada', motivoCancelamento: motivo }],
+        '/usuarios': users,
+        '/organizacoes': organizations,
+        '/duvidas': [],
+        '/auditoria': [],
+      }[path] || []
+      return { ok: true, status: 200, text: async () => JSON.stringify(data) }
+    }))
+
+    const { container } = render(<TestCrm />)
+    fireEventClick(await screen.findByRole('button', { name: /^Reservas/ }))
+
+    const cancellationReason = await screen.findByText(`Motivo: ${motivo}`)
+    expect(cancellationReason.className).toContain('crm-cancellation-reason')
+    expect(container.querySelector('.crm-reservation .status-cancelled')).toBeTruthy()
+  })
+
   it('opens the mobile navigation as a focus-trapped drawer and restores focus when closed', async () => {
     vi.stubGlobal('matchMedia', vi.fn(query => ({
       matches: query === '(max-width: 767px)',
