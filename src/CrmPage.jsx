@@ -19,6 +19,14 @@ export default function Crm({ user, setUser, onReturnHome, spaces, setSpaces, re
   const [partners, setPartners] = useState([])
   const [clientUsers, setClientUsers] = useState([])
   const [clientProfile, setClientProfile] = useState(null)
+  const [teamInviteOpen, setTeamInviteOpen] = useState(false)
+  const [teamInviteUserId, setTeamInviteUserId] = useState('')
+  const [teamInviteRole, setTeamInviteRole] = useState('3')
+  const [teamInviteBusy, setTeamInviteBusy] = useState(false)
+  const [promotionTarget, setPromotionTarget] = useState(() => sessionStorage.getItem('inpetu-promotion-user') || '')
+  const [promotionCode, setPromotionCode] = useState('')
+  const [promotionBusy, setPromotionBusy] = useState(false)
+  const [promotionError, setPromotionError] = useState('')
   const [registrationCreateOpen, setRegistrationCreateOpen] = useState(false)
   const [registrationCreateBusy, setRegistrationCreateBusy] = useState(false)
   const [registrationCreateError, setRegistrationCreateError] = useState('')
@@ -889,6 +897,45 @@ export default function Crm({ user, setUser, onReturnHome, spaces, setSpaces, re
     notify(`Perfil alterado para ${getProfileRoleLabel(updated)}. A pessoa deverá entrar novamente.`)
     return roleUser
   }
+  async function addTeamMember(event) {
+    event.preventDefault()
+    if (!teamInviteUserId || teamInviteBusy) return
+    const target = clientUsers.find(person => String(person.idUsuario) === teamInviteUserId)
+    if (!target) return
+    setTeamInviteBusy(true)
+    try {
+      await saveRole(target, Number(teamInviteRole))
+      setTeamInviteOpen(false)
+      setTeamInviteUserId('')
+      notify('Pessoa adicionada à equipe. Ela deverá entrar novamente.')
+    } catch (error) { notify(error.message) } finally { setTeamInviteBusy(false) }
+  }
+  async function requestPromotion(person) {
+    setPromotionError('')
+    try {
+      await request(`/usuarios/${person.idUsuario}/promover-desenvolvedor`, { method: 'POST' })
+      sessionStorage.setItem('inpetu-promotion-user', String(person.idUsuario))
+      setPromotionCode('')
+      setPromotionTarget(String(person.idUsuario))
+    } catch (error) { notify(error.message) }
+  }
+  async function confirmPromotion(event) {
+    event.preventDefault()
+    if (!promotionTarget || promotionCode.length !== 6 || promotionBusy) return
+    setPromotionBusy(true)
+    setPromotionError('')
+    try {
+      const result = await request(`/usuarios/${promotionTarget}/promover-desenvolvedor/confirmar`, { method: 'POST', body: JSON.stringify({ codigo: promotionCode }) })
+      const id = Number(promotionTarget)
+      const updated = { ...(staff.find(person => Number(person.idUsuario) === id) || clientUsers.find(person => Number(person.idUsuario) === id)), ...(result || {}), idUsuario: id, idPerfil: 5, perfil: 5 }
+      setStaff(items => [...items.filter(person => Number(person.idUsuario) !== id), updated])
+      setClientUsers(items => items.filter(person => Number(person.idUsuario) !== id))
+      sessionStorage.removeItem('inpetu-promotion-user')
+      setPromotionTarget('')
+      setPromotionCode('')
+      notify('Usuário promovido a Desenvolvedor / Admin.')
+    } catch (error) { setPromotionError(error.message) } finally { setPromotionBusy(false) }
+  }
   function openUserFicha(person) {
     const client = clientUsers.find(item => item.idUsuario === person.idUsuario)
       || staff.find(item => item.idUsuario === person.idUsuario)
@@ -1166,17 +1213,33 @@ export default function Crm({ user, setUser, onReturnHome, spaces, setSpaces, re
           return <ExtensionPanel key={`${section}-${index}`} API={API} request={request} CrmTitle={CrmTitle} notify={notify} />
         })}
         {section === 'Auditoria' && <><CrmTitle title="Histórico de ações" description="Acompanhe quem fez cada alteração, quando aconteceu e qual registro foi afetado." /><div className="crm-panel audit-panel"><div className="audit-toolbar"><label className="audit-search"><Search size={17} /><input type="search" value={auditQuery} onChange={event => setAuditQuery(event.target.value)} placeholder="Buscar por responsável, ação ou registro" aria-label="Buscar no histórico de auditoria" /></label><label className="audit-filter-label">Ação<select value={auditActionFilter} onChange={event => setAuditActionFilter(event.target.value)} aria-label="Filtrar por ação"><option>Todas</option>{auditActions.map(action => <option key={action}>{action}</option>)}</select></label><span className="audit-result-count">{filteredAuditItems.length} {filteredAuditItems.length === 1 ? 'registro' : 'registros'}</span></div><div className="audit-table-wrap"><table className="data-table audit-table"><thead><tr><th>Data e hora</th><th>Responsável</th><th>Ação</th><th>Registro afetado</th><th>Detalhes</th></tr></thead><tbody>{filteredAuditItems.map((item, i) => <tr key={`${item.time}-${item.user}-${i}`}><td><span className="audit-time">{item.time}</span></td><td><strong className="audit-actor">{item.user}</strong></td><td><span className="audit-action"><i />{item.action}</span></td><td><strong className="audit-target">{item.target}</strong></td><td className="audit-detail">{item.detail}</td></tr>)}</tbody></table>{filteredAuditItems.length === 0 && <div className="audit-empty"><ListChecks size={22} /><strong>{auditItems.length ? 'Nenhum registro encontrado' : 'Ainda não há ações registradas'}</strong><span>{auditItems.length ? 'Tente ajustar a busca ou o filtro selecionado.' : 'As alterações realizadas pela equipe aparecerão aqui.'}</span></div>}</div></div></>}
-        {section === 'Equipe' && (user.perfil === 1 || user.perfil === 5) && <><CrmTitle title="Equipe e permissões" description="Gerencie os usuários e papéis de acesso ao InPETU Connect." /><div className="crm-panel"><table className="data-table"><thead><tr><th>Usuário</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ficha</th></tr></thead><tbody>{managedUsers.map(person => {
+        {section === 'Equipe' && (user.perfil === 1 || user.perfil === 5) && <><CrmTitle title="Equipe e permissões" description="Gerencie os acessos da equipe em um só lugar." />{user.perfil === 1 && <div className="crm-panel team-management"><div><strong>Adicionar pessoa à equipe</strong><span>Escolha uma conta existente e defina o acesso de equipe.</span></div><Button onClick={() => setTeamInviteOpen(true)}><Plus size={16} /> Adicionar à equipe</Button></div>}<div className="crm-panel"><table className="data-table"><thead><tr><th>Usuário</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ações</th></tr></thead><tbody>{managedUsers.map(person => {
           const isCurrentUser = person.idUsuario === user.idUsuario
           return <tr key={person.idUsuario}>
             <td><div className="team-person-cell"><Avatar user={person} tamanho={34} /><span><strong>{person.nomeCompleto}</strong><small>{person.cargoVinculo || person.organizacao || 'Sem vínculo informado'}</small></span></div></td>
             <td>{person.email}</td>
             <td>{getProfileRoleLabel(person)}</td>
             <td><span className={`status-pill ${person.ativo ? 'status-confirmed' : 'status-cancelled'}`}><i />{person.ativo ? 'Ativo' : 'Inativo'}</span></td>
-            <td>{isCurrentUser ? <span className="table-action-disabled" title="Você não pode alterar seu próprio perfil">Seu perfil</span> : <><button type="button" className="table-action" onClick={() => openUserFicha(person)}>Abrir ficha</button>{user.perfil === 5 && person.idPerfil !== 5 && <button type="button" className="table-action" onClick={async () => { try { await request(`/usuarios/${person.idUsuario}/promover-desenvolvedor`, { method: 'POST' }); const codigo = window.prompt('Enviamos o código para o seu e-mail. Informe os seis dígitos para confirmar a promoção.') ; if (!codigo) return; await request(`/usuarios/${person.idUsuario}/promover-desenvolvedor/confirmar`, { method: 'POST', body: JSON.stringify({ codigo }) }); notify('Usuário promovido a Desenvolvedor / Admin.') } catch (error) { notify(error.message) } }}>Promover</button>}</>}</td>
+            <td>{isCurrentUser ? <span className="table-action-disabled" title="Você não pode alterar seu próprio perfil">Seu perfil</span> : <><button type="button" className="table-action" onClick={() => openUserFicha(person)}>Abrir ficha</button>{user.perfil === 5 && person.idPerfil !== 5 && <button type="button" className="table-action" onClick={() => requestPromotion(person)}>Promover a admin</button>}</>}</td>
           </tr>
         })}</tbody></table></div></>}
       </div></main>{toast && <div className="toast"><Check size={17} />{toast}</div>}
+    <Modal open={teamInviteOpen} close={() => { if (!teamInviteBusy) setTeamInviteOpen(false) }} title="Adicionar à equipe">
+      <form className="form-stack" onSubmit={addTeamMember}>
+        <p className="access-intro">A pessoa precisa ter uma conta ativa. Ela deverá entrar novamente depois que você salvar.</p>
+        <label>Conta<select required value={teamInviteUserId} onChange={event => setTeamInviteUserId(event.target.value)}><option value="">Selecione uma pessoa</option>{clientUsers.filter(person => person.ativo !== false).map(person => <option key={person.idUsuario} value={person.idUsuario}>{person.nomeCompleto} · {person.email}</option>)}</select></label>
+        <label>Acesso<select value={teamInviteRole} onChange={event => setTeamInviteRole(event.target.value)}><option value="2">Gestor de Espaços</option><option value="3">Staff / Atendente</option></select></label>
+        <Button type="submit" disabled={!teamInviteUserId || teamInviteBusy}>{teamInviteBusy ? 'Salvando...' : 'Adicionar à equipe'}</Button>
+      </form>
+    </Modal>
+    <Modal open={Boolean(promotionTarget)} close={() => { if (!promotionBusy) { setPromotionTarget(''); setPromotionCode(''); setPromotionError(''); sessionStorage.removeItem('inpetu-promotion-user') } }} title="Confirmar promoção">
+      <form className="form-stack" onSubmit={confirmPromotion}>
+        <p className="access-intro">Enviamos um código de seis dígitos para o seu e-mail. Este formulário fica aberto enquanto você alterna entre abas.</p>
+        <label>Código recebido<input autoFocus required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={promotionCode} onChange={event => setPromotionCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
+        {promotionError && <p className="form-message" role="alert">{promotionError}</p>}
+        <Button type="submit" disabled={promotionCode.length !== 6 || promotionBusy}>{promotionBusy ? 'Confirmando...' : 'Confirmar promoção'}</Button>
+      </form>
+    </Modal>
     <Modal open={Boolean(reservationCancelTarget)} close={() => { if (!reservationCancelBusy) { setReservationCancelTarget(null); setReservationCancelError('') } }} title="Cancelar reserva">
       <div className="cancel-summary"><span>RESERVA #{reservationCancelTarget?.idReserva}</span><strong>{reservationCancelTarget?.tituloEvento}</strong><small>{reservationCancelTarget?.dataReserva} · {formatTimeForDisplay(reservationCancelTarget?.horarioInicio)}-{formatTimeForDisplay(reservationCancelTarget?.horarioFim)}</small></div>
       <p className="access-intro">O cancelamento da equipe é permitido em qualquer data. O solicitante e a equipe receberão uma notificação por e-mail e no painel.</p>
