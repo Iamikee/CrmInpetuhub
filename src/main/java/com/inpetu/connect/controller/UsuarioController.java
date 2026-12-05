@@ -403,15 +403,21 @@ public class UsuarioController {
         return resumo(usuario);
     }
 
-    @PatchMapping("/{id}/perfil") @PreAuthorize("hasRole('COORDENADOR')") @Transactional
+    @PatchMapping("/{id}/perfil") @PreAuthorize("hasAnyRole('COORDENADOR', 'DESENVOLVEDOR')") @Transactional
     public UsuarioResumo alterarPerfil(@PathVariable Integer id, @RequestBody Map<String, Integer> body, Authentication auth) {
         Integer perfil = body.get("idPerfil");
         if (perfil == null || perfil < 1 || perfil > 4) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O perfil deve ser Coordenador, Gestor de Espaços, Staff ou Solicitante.");
         Usuario usuario = usuarios.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
         if (usuario.getEmail().equalsIgnoreCase(auth.getName()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "O coordenador não pode alterar o próprio perfil de acesso.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não pode alterar o próprio perfil de acesso.");
         Integer anterior = usuario.getIdPerfil();
+        if (Integer.valueOf(5).equals(anterior) && !Integer.valueOf(5).equals(usuarioAutenticado(auth).getIdPerfil())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Somente um Desenvolvedor pode alterar o acesso de outro Desenvolvedor.");
+        }
         usuario.setIdPerfil(perfil);
+        usuario.setCodigoPromocaoHash(null);
+        usuario.setCodigoPromocaoExpiraEm(null);
+        usuario.setTentativasPromocao(0);
         usuario.setVersaoToken((usuario.getVersaoToken() == null ? 0 : usuario.getVersaoToken()) + 1);
         Usuario salvo = usuarios.save(usuario);
         registrar("usuario", id, "ALTERACAO_PERFIL",

@@ -119,12 +119,12 @@ Execute a suíte automatizada do backend com `mvn test` e valide o frontend com 
 - **Público:** `GET /espacos`, `GET /espacos/{id}/agenda`, `POST /usuarios/cadastro-publico`, `POST /auth/login`, `POST /auth/logout`, `POST /duvidas`.
 - **Sessão:** `GET /auth/session` confirma a sessão autenticada pelo cookie HttpOnly. O corpo do login não devolve o JWT.
 - **Solicitante autenticado:** `POST /reservas`, `GET /reservas/minhas`, `DELETE /reservas/{id}/cancelar` e `GET /notificacoes/minhas`.
-- **Equipe:** consulta e aprovação de reservas, edição (`PUT /reservas/{id}`), registro de negociação de excedentes (`PATCH /reservas/{id}/negociacao`), gestão de espaços e organizações, atendimento, classificação P1–P6 (`GET /usuarios/personas` e `PUT /usuarios/{id}/persona`), edição de cadastro (`PUT /usuarios/{id}/cadastro`), gestão de perfil de acesso (`PATCH /usuarios/{id}/perfil`, somente Coordenador), desativação e auditoria.
+- **Equipe:** consulta e aprovação de reservas, edição (`PUT /reservas/{id}`), registro de negociação de excedentes (`PATCH /reservas/{id}/negociacao`), gestão de espaços e organizações, atendimento, classificação P1–P6 (`GET /usuarios/personas` e `PUT /usuarios/{id}/persona`), edição de cadastro (`PUT /usuarios/{id}/cadastro`), gestão de perfil de acesso (`PATCH /usuarios/{id}/perfil`, Coordenador ou Desenvolvedor / Admin), desativação e auditoria.
 - **Notificações:** marcação como lida com `PATCH /notificacoes/{id}/lida` ou `PATCH /notificacoes/lidas`, para usuários autenticados.
 
 Todas as rotas ficam sob `/api/v1`.
 
-Para dar acesso à equipe a uma pessoa que já criou uma conta, entre no painel com perfil Coordenador, abra **Equipe**, localize a conta e selecione **Adicionar à equipe**. Escolha Gestor de Espaços ou Staff/Atendente e salve. A pessoa precisará entrar novamente para que o novo perfil tenha efeito. O mesmo menu permite voltar o perfil para Solicitante e remover o acesso à equipe.
+Em **Equipe**, localize a pessoa e selecione **Abrir ficha**. Em **Dados gerais → Acesso ao sistema**, escolha diretamente o perfil final e salve. Coordenadores podem atribuir Solicitante, Staff / Atendente, Gestor de Espaços ou Coordenador a contas comuns. Desenvolvedores / Admins também podem atribuir o perfil Desenvolvedor / Admin, com um código enviado para o próprio e-mail e confirmado na ficha. A pessoa deverá entrar novamente para usar o novo perfil.
 
 ## Regras de negócio
 
