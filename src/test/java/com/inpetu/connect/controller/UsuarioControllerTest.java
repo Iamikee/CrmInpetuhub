@@ -1,7 +1,7 @@
 package com.inpetu.connect.controller;
 
 import com.inpetu.connect.dto.MotivoExclusaoCadastroRequest;
-import com.inpetu.connect.dto.CadastroPublicoRequest;
+import com.inpetu.connect.dto.CadastroAdministrativoRequest;
 import com.inpetu.connect.dto.CadastroEdicaoRequest;
 import com.inpetu.connect.dto.UsuarioResumo;
 import com.inpetu.connect.model.LogAuditoria;
@@ -438,7 +438,7 @@ class UsuarioControllerTest {
         when(passwordEncoder.encode("SenhaSegura123!")).thenReturn("bcrypt-hash");
 
         UsuarioResumo result = controller.criarCadastro(
-            new CadastroPublicoRequest("  Joana Silva ", " NOVO@EXEMPLO.ORG ", "(48) 99999-1111", "InPETU Labs", "Coordenadora", "SenhaSegura123!"),
+            new CadastroAdministrativoRequest("  Joana Silva ", " NOVO@EXEMPLO.ORG ", "(48) 99999-1111", "InPETU Labs", "Coordenadora", "SenhaSegura123!"),
             authentication);
 
         assertEquals(27, result.idUsuario());
@@ -462,7 +462,7 @@ class UsuarioControllerTest {
         when(usuarios.findByEmailIgnoreCase("usado@exemplo.org")).thenReturn(Optional.of(new Usuario()));
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () ->
-            controller.criarCadastro(new CadastroPublicoRequest("Joana Silva", "usado@exemplo.org", null, "Org", "Gestora", "SenhaSegura123!"), authentication));
+            controller.criarCadastro(new CadastroAdministrativoRequest("Joana Silva", "usado@exemplo.org", null, "Org", "Gestora", "SenhaSegura123!"), authentication));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         verify(organizacoes, never()).save(any());

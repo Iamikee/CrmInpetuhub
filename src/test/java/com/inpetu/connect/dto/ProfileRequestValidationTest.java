@@ -31,6 +31,25 @@ class ProfileRequestValidationTest {
     }
 
     @Test
+    void acceptsAdministrativeRegistrationWithoutDocumentButStillRequiresItForPublicSignup() {
+        var administrative = new CadastroAdministrativoRequest(
+            "Solicitante Teste", "conta@example.test", null, "Organização Teste", "Conta de teste", "SenhaSegura123");
+        var publicSignup = new CadastroPublicoRequest(
+            administrative.nomeCompleto(), administrative.email(), administrative.telefone(),
+            administrative.organizacao(), administrative.cargoVinculo(), administrative.senha());
+        assertTrue(validator.validate(administrative).isEmpty());
+        assertTrue(validator.validate(publicSignup).stream()
+            .anyMatch(violation -> violation.getPropertyPath().toString().equals("documento")));
+
+        var invalidAdministrative = new CadastroAdministrativoRequest(
+            "Solicitante Teste", administrative.email(), "+999123456789",
+            administrative.organizacao(), administrative.cargoVinculo(), "curta");
+        var invalidFields = validator.validate(invalidAdministrative).stream()
+            .map(violation -> violation.getPropertyPath().toString()).toList();
+        assertTrue(invalidFields.containsAll(List.of("telefone", "senha")));
+    }
+
+    @Test
     void acceptsInternationalPhoneAndEmptyOptionalPhone() {
         assertTrue(validator.validate(new PerfilUsuarioRequest("Joana Silva", "+5548999991234", "InPETU", "Pesquisadora")).isEmpty());
         assertTrue(validator.validate(new PerfilUsuarioRequest("Joana Silva", "", "InPETU", "Pesquisadora")).isEmpty());

@@ -2,7 +2,7 @@ package com.inpetu.connect.controller;
 
 import com.inpetu.connect.dto.UsuarioResumo;
 import com.inpetu.connect.dto.MotivoExclusaoCadastroRequest;
-import com.inpetu.connect.dto.CadastroPublicoRequest;
+import com.inpetu.connect.dto.CadastroAdministrativoRequest;
 import com.inpetu.connect.dto.CadastroEdicaoRequest;
 import com.inpetu.connect.model.LogAuditoria;
 import com.inpetu.connect.model.Organizacao;
@@ -303,7 +303,7 @@ public class UsuarioController {
     @PostMapping("/cadastros")
     @PreAuthorize("hasAnyRole('COORDENADOR','GESTOR_ESPACOS','STAFF')")
     @Transactional
-    public UsuarioResumo criarCadastro(@Valid @RequestBody CadastroPublicoRequest request, Authentication auth) {
+    public UsuarioResumo criarCadastro(@Valid @RequestBody CadastroAdministrativoRequest request, Authentication auth) {
         String email = request.email().trim().toLowerCase();
         if (usuarios.findByEmailIgnoreCase(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este e-mail já está cadastrado.");
