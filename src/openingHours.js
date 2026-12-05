@@ -21,6 +21,18 @@ export function getHoursForDate(schedule, date) {
   return schedule?.find(item => item.diaSemana === day) || null
 }
 
+export function getCalendarDateMarkers(schedule, date, reservations, today) {
+  if (!today || date < today || !Array.isArray(reservations)) return []
+  const hours = getHoursForDate(schedule, date)
+  if (!hours || hours.fechado || !hours.exigeAprovacao) return []
+
+  const statuses = new Set(reservations.map(reservation => reservation.statusReserva || reservation.status))
+  const markers = []
+  if (statuses.has('Confirmada')) markers.push('busy')
+  if (statuses.has('Pendente')) markers.push('pending')
+  return markers.length ? markers : ['approval']
+}
+
 export function getClosedDayMessage(date) {
   const day = DAYS.find(item => item.day === getIsoDayOfWeek(date))
   return day ? `O espaço não funciona ${day.prefix}${day.closedName}.` : ''
