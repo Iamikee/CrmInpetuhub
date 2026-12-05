@@ -1,6 +1,6 @@
 A equipe respondeu sua dúvida
 
-Olá{{NOME}}, a equipe do InPETU Hub enviou uma resposta para sua solicitação:
+{{SAUDACAO}} A equipe do InPETU Hub respondeu à sua solicitação:
 
 {{MENSAGEM}}
 

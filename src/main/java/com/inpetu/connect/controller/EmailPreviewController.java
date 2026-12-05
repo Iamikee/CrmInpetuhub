@@ -2,6 +2,7 @@ package com.inpetu.connect.controller;
 
 import com.inpetu.connect.service.EmailTemplateRenderer;
 import com.inpetu.connect.service.CadastroPublicoService;
+import com.inpetu.connect.service.PasswordResetService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +24,9 @@ public class EmailPreviewController {
         var confirmation = renderer.confirmation(
             "Ana Exemplo", "482917", CadastroPublicoService.CODIGO_VALIDADE_MINUTOS);
         var passwordReset = renderer.passwordReset(
-            "Ana Exemplo", "482917", CadastroPublicoService.CODIGO_VALIDADE_MINUTOS);
+            "Ana Exemplo", "907314", PasswordResetService.VALIDITY_MINUTES);
+        var profilePromotion = renderer.profilePromotion(
+            "Ana Exemplo", "361205", 10, "Rafael Exemplo");
         return """
             <!doctype html>
             <html lang="pt-BR">
@@ -40,10 +43,14 @@ public class EmailPreviewController {
                 <h2>Redefinição de senha</h2>
                 <iframe title="E-mail de redefinição de senha" sandbox="" style="width:100%%;height:850px;border:1px solid #ccd5df;background:#fff"
                   srcdoc="%s"></iframe>
+                <h2>Mudança de perfil</h2>
+                <iframe title="E-mail de mudança de perfil" sandbox="" style="width:100%%;height:850px;border:1px solid #ccd5df;background:#fff"
+                  srcdoc="%s"></iframe>
               </main>
             </body>
             </html>
-            """.formatted(escapeAttribute(confirmation.html()), escapeAttribute(passwordReset.html()));
+            """.formatted(escapeAttribute(confirmation.html()), escapeAttribute(passwordReset.html()),
+                escapeAttribute(profilePromotion.html()));
     }
 
     private String escapeAttribute(String html) {

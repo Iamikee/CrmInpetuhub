@@ -1,0 +1,15 @@
+InPETU Connect | {{TITULO}}
+
+{{SAUDACAO}} {{CONTEXTO}}
+
+{{ROTULO_CODIGO}}:
+{{CODIGO}}
+
+Válido por {{VALIDADE_MIN}} minutos e pode ser usado uma única vez.
+
+{{INSTRUCAO}}
+
+Não reconhece a solicitação? {{AVISO}} Não compartilhe o código.
+
+Mensagem automática do InPETU Connect.
+© {{ANO}} InPETU Hub · UFSC

@@ -78,7 +78,8 @@ class SmtpEmailSenderTest {
         pending.setNomeCompleto("Ana <script>alert('x')</script> & Cia");
         client.server().expect(requestTo(API_URL))
             .andExpect(method(POST))
-            .andExpect(jsonPath("$.subject").value("Seu código InPETU Connect: 482917"))
+            .andExpect(jsonPath("$.subject").value("Código de confirmação de cadastro | InPETU Connect"))
+            .andExpect(jsonPath("$.htmlContent", containsString("Use o código da mensagem em até 10 minutos.")))
             .andExpect(jsonPath("$.htmlContent", containsString("Ana &lt;script&gt;")))
             .andExpect(jsonPath("$.htmlContent", not(containsString("<script>"))))
             .andExpect(jsonPath("$.htmlContent", containsString("letter-spacing:10px")))
@@ -94,6 +95,17 @@ class SmtpEmailSenderTest {
         sender.sendConfirmationCode(pending, "482917", 10);
 
         client.server().verify();
+    }
+
+    @Test
+    void keepsCodeOutOfTheInboxPreview() {
+        var content = new EmailTemplateRenderer().passwordReset("Ana Exemplo", "907314", 10);
+        String html = content.html();
+        int preview = html.indexOf("Use o código da mensagem em até 10 minutos.");
+        int mainContent = html.indexOf("<table", preview);
+        assertTrue(preview >= 0 && mainContent > preview);
+        assertFalse(html.substring(0, mainContent).contains("907314"));
+        assertTrue(html.substring(mainContent).contains("907314"));
     }
 
     @Test
@@ -122,15 +134,18 @@ class SmtpEmailSenderTest {
         client.server().expect(requestTo(API_URL))
             .andExpect(method(POST))
             .andExpect(jsonPath("$.to[0].email").value("dev@example.test"))
-            .andExpect(jsonPath("$.textContent", containsString(
-                "Use o código 482917 para confirmar a promoção de Ana Exemplo para Desenvolvedor / Admin. "
-                    + "O código expira em 10 minutos. Se você não iniciou esta ação, ignore este e-mail.")))
+            .andExpect(jsonPath("$.subject").value("Código para alterar perfil | InPETU Connect"))
+            .andExpect(jsonPath("$.htmlContent", containsString("Ana &lt;Exemplo&gt; para Desenvolvedor / Admin")))
+            .andExpect(jsonPath("$.htmlContent", containsString("Acesso ao sistema")))
+            .andExpect(jsonPath("$.textContent", containsString("482917")))
+            .andExpect(jsonPath("$.textContent", containsString("Válido por 10 minutos")))
+            .andExpect(jsonPath("$.textContent", containsString("Ana <Exemplo> para Desenvolvedor / Admin")))
             .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         SmtpEmailSender sender = new SmtpEmailSender(
             client.restClient(), new EmailTemplateRenderer(), true, "https://connect.example.test",
             API_KEY, MAIL_FROM, MAIL_REPLY_TO);
 
-        sender.sendProfilePromotionCode("dev@example.test", "Dev Exemplo", "482917", 10, "Ana Exemplo");
+        sender.sendProfilePromotionCode("dev@example.test", "Dev Exemplo", "482917", 10, "Ana <Exemplo>");
 
         IllegalArgumentException invalid = assertThrows(IllegalArgumentException.class,
             () -> sender.sendProfilePromotionCode(
