@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
-<title>Redefinição de senha no InPETU Connect</title>
+<title>{{TITULO}} | InPETU Connect</title>
 <style>
   body { margin:0; padding:0; background:#eef2f7; }
   table { border-collapse:collapse; }
@@ -28,14 +28,14 @@
 <body style="margin:0;padding:0;background:#eef2f7;">
 
 <!-- Pré-visualização na caixa de entrada (preheader) -->
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#eef2f7;">
-  Seu código para redefinir a senha é {{CODIGO}}. Ele expira em {{VALIDADE_MIN}} minutos.&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all;opacity:0;font-size:1px;line-height:1px;color:#eef2f7;">
+  {{PREVIA}}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;
 </div>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#eef2f7;">
 <tr><td align="center" style="padding:32px 16px;">
 
-  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="container" style="width:600px;max-width:600px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="container" style="width:100%;max-width:600px;">
 
     <!-- Cabeçalho -->
     <tr><td style="padding:0 4px 16px 4px;">
@@ -56,10 +56,10 @@
         <tr><td height="6" style="height:6px;line-height:6px;font-size:0;background:#0077CC;background-image:linear-gradient(90deg,#0077CC 0%,#0077CC 70%,#F28C38 100%);">&nbsp;</td></tr>
 
         <tr><td class="px" style="padding:36px 40px 8px 40px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-          <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#e07a4f;text-transform:uppercase;">Redefinição de senha</div>
-          <h1 class="h1 t-main" style="margin:10px 0 0 0;font-size:28px;line-height:34px;font-weight:700;color:#14233f;">Esqueceu a senha? Sem problema.</h1>
+          <div style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#e07a4f;text-transform:uppercase;">{{CATEGORIA}}</div>
+          <h1 class="h1 t-main" style="margin:10px 0 0 0;font-size:28px;line-height:34px;font-weight:700;color:#14233f;">{{TITULO}}</h1>
           <p class="t-muted" style="margin:16px 0 0 0;font-size:16px;line-height:26px;color:#44546a;">
-            Olá, {{NOME}}. Recebemos um pedido para redefinir a senha da sua conta no InPETU Connect. Digite o código abaixo na tela de recuperação para criar uma nova senha.
+            {{SAUDACAO}} {{CONTEXTO}}
           </p>
         </td></tr>
 
@@ -67,19 +67,19 @@
         <tr><td class="px" style="padding:24px 40px 8px 40px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr><td class="codebox" align="center" style="background:#EEF6FC;border:1.5px dashed #B6D7EF;border-radius:16px;padding:26px 16px;">
-              <div class="t-muted" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:1.4px;color:#6b7c90;text-transform:uppercase;">Código para redefinir a senha</div>
+              <div class="t-muted" style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:1.4px;color:#6b7c90;text-transform:uppercase;">{{ROTULO_CODIGO}}</div>
               <div class="code" style="margin-top:10px;font-family:'SFMono-Regular',Menlo,Consolas,'Courier New',monospace;font-size:40px;line-height:48px;font-weight:700;letter-spacing:10px;color:#0066AD;">{{CODIGO}}</div>
               <div class="t-muted" style="margin-top:10px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#5b6b7c;">Válido por <strong>{{VALIDADE_MIN}} minutos</strong> e pode ser usado uma única vez.</div>
             </td></tr>
           </table>
         </td></tr>
 
-        <!-- Aviso de segurança -->
-        <tr><td class="px" style="padding:20px 40px 36px 40px;">
+        <!-- Instruções e aviso de segurança -->
+        <tr><td class="px" style="padding:16px 40px 36px 40px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+          <p class="t-main" style="margin:0 0 16px;font-size:16px;line-height:24px;color:#14233f;">{{INSTRUCAO}}</p>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr><td style="background:#fff6ee;border-left:4px solid #e07a4f;border-radius:8px;padding:14px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#6a4026;">
-              <strong>Não foi você?</strong> Ignore este e-mail: a sua senha continua a mesma e ninguém acessa a conta só com este aviso.
-              Nunca compartilhe este código, nem com a equipe do InPETU.
+              <strong>Não reconhece a solicitação?</strong> {{AVISO}} Não compartilhe o código.
             </td></tr>
           </table>
         </td></tr>
@@ -89,15 +89,7 @@
 
     <!-- Rodapé -->
     <tr><td class="px" align="center" style="padding:24px 16px 8px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-      <div class="t-muted" style="font-size:13px;line-height:20px;color:#6b7c90;">
-        Sapiens Parque · Lote 73 · Rod. SC-401, 6001 · Florianópolis, SC
-      </div>
-      <div class="t-muted" style="margin-top:6px;font-size:12px;line-height:18px;color:#8493a5;">
-        Seus dados são tratados com transparência, conforme a LGPD.<br>
-        Este é um e-mail automático, por favor não responda.
-      </div>
-      <div style="margin-top:10px;font-size:12px;color:#e07a4f;font-weight:600;">Espaço para ideias. Conexões para transformar.</div>
-      <div class="t-muted" style="margin-top:10px;font-size:11px;color:#9aa8b8;">© {{ANO}} InPETU Hub · UFSC</div>
+      <div class="t-muted" style="font-size:13px;line-height:20px;color:#5b6b7c;">Mensagem automática do InPETU Connect.<br>© {{ANO}} InPETU Hub · UFSC</div>
     </td></tr>
 
   </table>

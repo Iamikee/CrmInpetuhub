@@ -39,7 +39,7 @@ public class PasswordResetService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String GENERIC_MESSAGE =
         "Se o e-mail estiver associado a uma conta ativa, enviaremos um código de recuperação.";
-    private static final int VALIDITY_MINUTES = 10;
+    public static final int VALIDITY_MINUTES = 10;
     private static final int MAX_CODE_ATTEMPTS = 5;
     private static final int MAX_SENDS_PER_EMAIL = 3;
     private static final int MAX_SENDS_PER_IP = 10;
