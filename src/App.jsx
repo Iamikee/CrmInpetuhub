@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Combobox, ComboboxButton, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, DialogPanel, DialogTitle, Menu, MenuButton, MenuItem, MenuItems, Tab, TabGroup, TabList, TabPanel, TabPanels, Transition, TransitionChild } from '@headlessui/react'
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Building2, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, DoorOpen, Download, Eye, EyeOff, ExternalLink, FileText, Filter, GraduationCap, Home as HomeIcon, LayoutDashboard, ListChecks, LockKeyhole, Mail, MapPin, Menu as MenuIcon, MessageCircle, Moon, MoreHorizontal, Plus, Search, ShieldCheck, Sun, UserRound, Users, X } from 'lucide-react'
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Building2, CalendarDays, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, DoorOpen, Download, Eye, EyeOff, ExternalLink, FileText, Filter, GraduationCap, Home as HomeIcon, LayoutDashboard, ListChecks, LoaderCircle, LockKeyhole, Mail, MapPin, Menu as MenuIcon, MessageCircle, Moon, MoreHorizontal, Plus, Search, ShieldCheck, Sun, UserRound, Users, X } from 'lucide-react'
 import { personas, personaQuotaLabel } from './personas.js'
 import { formatRelativeNotificationDate, groupNotificationsByDay, normalizeNotificationMessage, notificationDestination } from './notifications.js'
 import { brazilianAreaCodes, formatPhoneNumber, formatPhoneSubscriber, hasPhoneInput, isValidPhoneNumber, normalizePhoneToE164, parsePhoneParts, phoneCountryCodes, phoneNumberFromParts } from './phone.js'
@@ -734,6 +734,9 @@ export function NotificationCenter({ user, onNavigate, routeKey }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [markAllLoading, setMarkAllLoading] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
+  const markAllReadInFlightRef = useRef(false)
   const containerRef = useRef(null)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
@@ -759,7 +762,10 @@ export function NotificationCenter({ user, onNavigate, routeKey }) {
       setLoading(true)
       try {
         const notifications = await request('/notificacoes/minhas')
-        if (active) { setItems(notifications); setError('') }
+        if (active) {
+          if (!markAllReadInFlightRef.current) setItems(notifications)
+          setError('')
+        }
       } catch (loadError) {
         if (active) setError(/forbidden/i.test(loadError.message)
           ? loadError.status === 403 ? 'Você não tem permissão para consultar as notificações.' : 'Não foi possível carregar as notificações.'
@@ -841,12 +847,23 @@ export function NotificationCenter({ user, onNavigate, routeKey }) {
     }
   }
   async function markAllRead() {
+    if (markAllReadInFlightRef.current || !items.some(item => !item.lida)) return
+    markAllReadInFlightRef.current = true
+    const previousItems = items
+    setMarkAllLoading(true)
+    setAnnouncement('')
+    setError('')
+    setItems(current => current.map(item => ({ ...item, lida: true })))
     try {
       await request('/notificacoes/lidas', { method: 'PATCH' })
       setItems(current => current.map(item => ({ ...item, lida: true })))
-      setError('')
+      setAnnouncement('Todas as notificações marcadas como lidas')
     } catch (markError) {
+      setItems(previousItems)
       setError(/forbidden/i.test(markError.message) ? 'Você não tem permissão para alterar as notificações.' : markError.message)
+    } finally {
+      markAllReadInFlightRef.current = false
+      setMarkAllLoading(false)
     }
   }
   if (!user) return null
@@ -872,10 +889,14 @@ export function NotificationCenter({ user, onNavigate, routeKey }) {
         <div className="notification-heading">
           <h2 id={`notification-title-${notificationId}`}>Notificações</h2>
           <div>
-            <button type="button" className="notification-mark-all" onClick={markAllRead} disabled={!unread}>Marcar todas como lidas</button>
+            <button type="button" className="notification-mark-all" onClick={markAllRead} disabled={!unread || markAllLoading} aria-busy={markAllLoading}>
+              {markAllLoading ? <LoaderCircle className="notification-mark-all-spinner" size={18} aria-hidden="true" /> : <CheckCheck size={18} aria-hidden="true" />}
+              <span>{markAllLoading ? 'Marcando...' : 'Marcar todas como lidas'}</span>
+            </button>
             <button ref={closeRef} type="button" className="notification-close" aria-label="Fechar notificações" onClick={() => setOpen(false)}><X size={18} /></button>
           </div>
         </div>
+        <p className="notification-live-region" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
         {error && <p className="notification-error" role="alert">{error}</p>}
         {loading && !items.length && !error ? <p className="notification-empty" role="status">Carregando notificações...</p> : groups.length ? <div className="notification-list">
           {groups.map(group => <section className="notification-day" key={group.label} aria-labelledby={`notification-group-${notificationId}-${group.label}`}>

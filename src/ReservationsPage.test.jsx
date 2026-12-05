@@ -132,10 +132,15 @@ describe('reservations page', () => {
   })
 
   it('does not show a cancel action or short-notice warning for a cancelled reservation', () => {
-    renderPage({ items: [reservation({ statusReserva: 'Cancelada', dataReserva: dateOffset(3) })] })
+    renderPage({ items: [reservation({
+      statusReserva: 'Cancelada',
+      dataReserva: dateOffset(3),
+      motivoCancelamento: 'Cancelada automaticamente: sem aprovação até o horário agendado',
+    })] })
 
     expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull()
     expect(screen.queryByText('Menos de 15 dias: solicite exceção à equipe.')).toBeNull()
+    expect(screen.getByText('Motivo: Cancelada automaticamente: sem aprovação até o horário agendado')).toBeTruthy()
   })
 
   it('does not show a short-notice warning for a past reservation', () => {

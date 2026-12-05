@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatWeeklyHours, getApprovalMessage, getClosedDayMessage, getDefaultEndTime, getEndTimeDisplayOptions, getHoursForDate, getIsoDayOfWeek, getPossibleEndTimes, getTimeSlots, validateOperatingHours } from './openingHours.js'
+import { formatWeeklyHours, getApprovalMessage, getCalendarDateMarkers, getClosedDayMessage, getDefaultEndTime, getEndTimeDisplayOptions, getHoursForDate, getIsoDayOfWeek, getPossibleEndTimes, getTimeSlots, validateOperatingHours } from './openingHours.js'
 
 const weeklySchedule = [
   ...[1, 2, 3, 4, 5].map(diaSemana => ({ diaSemana, fechado: false, exigeAprovacao: false, abertura: '07:00:00', fechamento: '21:00:00' })),
@@ -24,6 +24,32 @@ describe('weekly operating hours', () => {
     expect(getApprovalMessage(weeklySchedule, '2026-11-22'))
       .toBe('Pedidos para sábado e domingo dependem de aprovação da equipe.')
     expect(getApprovalMessage(weeklySchedule, '2026-11-20')).toBe('')
+  })
+
+  it('marks future free weekends for approval but not past dates', () => {
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-05', [], '2026-12-03'))
+      .toEqual(['approval'])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-06', [], '2026-12-03'))
+      .toEqual(['approval'])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-11-29', [], '2026-12-03'))
+      .toEqual([])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-04', [], '2026-12-03'))
+      .toEqual([])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-05', undefined, '2026-12-03'))
+      .toEqual([])
+  })
+
+  it('gives reservation states priority over the weekend marker', () => {
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-05', [
+      { statusReserva: 'Confirmada' },
+    ], '2026-12-03')).toEqual(['busy'])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-05', [
+      { status: 'Pendente' },
+    ], '2026-12-03')).toEqual(['pending'])
+    expect(getCalendarDateMarkers(weeklySchedule, '2026-12-05', [
+      { statusReserva: 'Confirmada' },
+      { statusReserva: 'Pendente' },
+    ], '2026-12-03')).toEqual(['busy', 'pending'])
   })
 
   it('validates inclusive 07:00 and 21:00 bounds for every day', () => {

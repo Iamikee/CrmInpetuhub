@@ -6,6 +6,7 @@ import com.inpetu.connect.model.LogAuditoria;
 import com.inpetu.connect.model.Espaco;
 import com.inpetu.connect.model.Reserva;
 import com.inpetu.connect.model.Usuario;
+import com.inpetu.connect.model.CancelamentoReserva;
 import com.inpetu.connect.repository.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -43,8 +44,41 @@ class ReservaServiceTest {
     LogAuditoriaRepository auditoria;
     @Mock
     NotificacaoService notificacoes;
+    @Mock
+    ReservaExpiracaoService expiracao;
     @InjectMocks
     ReservaService service;
+
+    @Test
+    void listarOcultaPendenteVencidaQueAindaNaoFoiProcessadaPeloLote() {
+        Reserva vencida = reservaParaLista(801, "Pendente");
+        Reserva futura = reservaParaLista(802, "Pendente");
+        Reserva confirmada = reservaParaLista(803, "Confirmada");
+        when(reservas.findAll()).thenReturn(List.of(vencida, futura, confirmada));
+        when(expiracao.pendenteVencida(vencida)).thenReturn(true);
+
+        List<Reserva> resultado = service.listar(null);
+
+        assertEquals(List.of(futura, confirmada), resultado);
+        verify(expiracao).cancelarPendentesVencidas();
+    }
+
+    @Test
+    void minhasOcultaPendenteVencidaQueAindaNaoFoiProcessadaPeloLote() {
+        Usuario solicitante = new Usuario();
+        solicitante.setIdUsuario(7);
+        solicitante.setAtivo(true);
+        Reserva vencida = reservaParaLista(804, "Pendente");
+        Reserva futura = reservaParaLista(805, "Pendente");
+        when(usuarios.findByEmail("solicitante@example.invalid")).thenReturn(Optional.of(solicitante));
+        when(reservas.findByIdSolicitanteOrderByDataReservaDesc(7)).thenReturn(List.of(vencida, futura));
+        when(expiracao.pendenteVencida(vencida)).thenReturn(true);
+
+        List<Reserva> resultado = service.minhas("solicitante@example.invalid");
+
+        assertEquals(List.of(futura), resultado);
+        verify(expiracao).cancelarPendentesVencidas();
+    }
 
     @Test
     void rejeitaEdicaoComInicioNoPassadoNoFusoDeSaoPaulo() {
@@ -250,7 +284,9 @@ class ReservaServiceTest {
         when(reservas.findByIdSolicitanteAndDataReservaBetweenAndStatusReservaIn(
                 eq(7), any(LocalDate.class), any(LocalDate.class), anyList())).thenReturn(List.of());
         when(reservas.save(any(Reserva.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        ReservaRequest request = new ReservaRequest("Oficina", "Encontro de teste", LocalDate.now().plusDays(1),
+        LocalDate nextBusinessDay = LocalDate.now().plusDays(1);
+        while (nextBusinessDay.getDayOfWeek().getValue() > 5) nextBusinessDay = nextBusinessDay.plusDays(1);
+        ReservaRequest request = new ReservaRequest("Oficina", "Encontro de teste", nextBusinessDay,
                 LocalTime.of(9, 0), LocalTime.of(10, 0), 2, null);
 
         Reserva reserva = service.criar(request, "visitante@exemplo.com");
@@ -312,9 +348,9 @@ class ReservaServiceTest {
 
     @Test
     void editarReservaDeFimDeSemanaRequerAprovacaoEParaDiaUtilNaoConfirmaSozinha() {
-        LocalDate sunday = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
-                .with(TemporalAdjusters.next(DayOfWeek.SUNDAY));
-        LocalDate saturday = sunday.minusDays(1);
+        LocalDate saturday = LocalDate.now(ZoneId.of("America/Sao_Paulo"))
+                .with(TemporalAdjusters.next(DayOfWeek.SATURDAY));
+        LocalDate sunday = saturday.plusDays(1);
         LocalDate monday = sunday.plusDays(1);
         Usuario staff = new Usuario();
         staff.setIdUsuario(2);
@@ -662,6 +698,7 @@ class ReservaServiceTest {
 
         assertSame(reserva, atualizada);
         assertEquals("Cancelada", reserva.getStatusReserva());
+        assertEquals("Mudança de agenda", reserva.getMotivoCancelamento());
         ArgumentCaptor<com.inpetu.connect.model.LogAuditoria> logCaptor =
                 ArgumentCaptor.forClass(com.inpetu.connect.model.LogAuditoria.class);
         verify(auditoria).save(logCaptor.capture());
@@ -669,6 +706,47 @@ class ReservaServiceTest {
         verify(cancelamentos).save(argThat(cancelamento ->
                 cancelamento.getDataCancelamento().equals(logCaptor.getValue().getDataHora())));
         verify(notificacoes).enviar(anyList(), eq("RESERVA_CANCELADA"), eq("Reserva cancelada"), contains("Mudança de agenda"));
+    }
+
+    @Test
+    void listagemDaEquipeExpiraAntesDeBuscarEIncluiMotivoDaReservaCancelada() {
+        LocalDate data = LocalDate.of(2026, 12, 5);
+        Reserva reserva = new Reserva();
+        reserva.setIdReserva(30);
+        reserva.setStatusReserva("Cancelada");
+        CancelamentoReserva cancelamento = new CancelamentoReserva();
+        cancelamento.setIdReserva(30);
+        cancelamento.setMotivoCancelamento(ReservaExpiracaoService.MOTIVO);
+        when(reservas.findByDataReservaAndStatusReservaIn(
+                data, List.of("Confirmada", "Pendente", "Cancelada"))).thenReturn(List.of(reserva));
+        when(cancelamentos.findByIdReservaIn(List.of(30))).thenReturn(List.of(cancelamento));
+
+        List<Reserva> listadas = service.listar(data);
+
+        verify(expiracao).cancelarPendentesVencidas();
+        assertEquals(1, listadas.size());
+        assertEquals(ReservaExpiracaoService.MOTIVO, listadas.get(0).getMotivoCancelamento());
+    }
+
+    @Test
+    void minhasReservasExpiraAntesDeBuscarEIncluiMotivoDaReservaCancelada() {
+        Usuario solicitante = new Usuario();
+        solicitante.setIdUsuario(7);
+        solicitante.setAtivo(true);
+        Reserva reserva = new Reserva();
+        reserva.setIdReserva(31);
+        reserva.setStatusReserva("Cancelada");
+        CancelamentoReserva cancelamento = new CancelamentoReserva();
+        cancelamento.setIdReserva(31);
+        cancelamento.setMotivoCancelamento(ReservaExpiracaoService.MOTIVO);
+        when(usuarios.findByEmail("solicitante@example.invalid")).thenReturn(Optional.of(solicitante));
+        when(reservas.findByIdSolicitanteOrderByDataReservaDesc(7)).thenReturn(List.of(reserva));
+        when(cancelamentos.findByIdReservaIn(List.of(31))).thenReturn(List.of(cancelamento));
+
+        List<Reserva> minhas = service.minhas("solicitante@example.invalid");
+
+        verify(expiracao).cancelarPendentesVencidas();
+        assertEquals(ReservaExpiracaoService.MOTIVO, minhas.get(0).getMotivoCancelamento());
     }
 
     private Reserva reservaComCincoHoras(Integer id) {
@@ -781,5 +859,15 @@ class ReservaServiceTest {
         assertEquals("Cancelada", reserva.getStatusReserva());
         verify(auditoria).save(any());
         verify(notificacoes).enviar(anyList(), eq("RESERVA_CANCELADA"), anyString(), anyString());
+    }
+
+    private Reserva reservaParaLista(Integer id, String status) {
+        Reserva reserva = new Reserva();
+        reserva.setIdReserva(id);
+        reserva.setStatusReserva(status);
+        reserva.setDataReserva(LocalDate.now(ZoneId.of("America/Sao_Paulo")));
+        reserva.setHorarioInicio(LocalTime.NOON);
+        reserva.setHorarioFim(LocalTime.of(13, 0));
+        return reserva;
     }
 }

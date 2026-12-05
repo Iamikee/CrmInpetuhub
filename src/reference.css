@@ -1065,6 +1065,12 @@ body .public-app .booking-legend > span {
   gap: 10px;
   min-width: 0;
 }
+.reservation-cancellation-reason {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .reservation-status {
   display: inline-flex;
   align-items: center;
@@ -1618,15 +1624,56 @@ body .public-app .booking-legend > span {
   line-height: 1.2;
 }
 
-.public-app .booking-date-card .booking-date-approval-dot,
-.public-app .calendar-date-option .booking-date-approval-dot {
+.public-app .booking-date-markers {
+  display: flex;
+  width: 100%;
+  min-height: 10px;
+  align-items: center;
+  justify-content: center;
+  justify-self: stretch;
+  gap: 4px;
+}
+
+.public-app .booking-date-marker {
   display: block;
   box-sizing: border-box;
   width: 8px;
   height: 8px;
   border: 1px solid var(--color-surface);
   border-radius: 50%;
+}
+
+.public-app .booking-date-marker--busy {
+  background: #b42318;
+}
+
+.public-app .booking-date-marker--pending {
   background: #b7791f;
+}
+
+.public-app .booking-date-marker--approval {
+  border-radius: 1px;
+  background: var(--color-brand-accessible);
+  transform: rotate(45deg);
+}
+
+:root[data-theme="dark"] .public-app .booking-date-marker--busy,
+:root[data-theme="dark"] .public-app .booking-legend i.booking-legend-busy {
+  background: var(--color-danger);
+}
+
+:root[data-theme="dark"] .public-app .booking-date-marker--pending,
+:root[data-theme="dark"] .public-app .booking-legend i.booking-legend-pending {
+  background: var(--color-warning);
+}
+
+.public-app .calendar-date-option[aria-pressed="true"] .booking-date-marker--approval {
+  border-color: var(--color-surface);
+  background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .public-app .calendar-date-option[aria-pressed="true"] .booking-date-marker--approval {
+  background: var(--color-brand-accessible);
 }
 
 .public-app .booking-date-card strong {
@@ -1716,6 +1763,23 @@ body .public-app .booking-legend > span {
   color: #fff;
 }
 
+:root[data-theme="dark"] .public-app .calendar-date-option {
+  border-color: var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .public-app .calendar-date-option:disabled {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+:root[data-theme="dark"] .public-app .calendar-date-option[aria-pressed="true"] {
+  border-color: var(--color-brand-accessible);
+  background: var(--color-brand-soft);
+  color: var(--color-text);
+}
+
 .public-app .booking-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1748,6 +1812,12 @@ body .public-app .booking-legend > span {
 
 .public-app .booking-legend-pending {
   background: #b7791f;
+}
+
+.public-app .booking-legend i.booking-legend-approval {
+  border-radius: 1px;
+  background: var(--color-brand-accessible);
+  transform: rotate(45deg);
 }
 
 .public-app .booking-time-groups {
